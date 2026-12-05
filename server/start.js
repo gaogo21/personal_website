@@ -85,7 +85,6 @@ function reply(res, status, data) {
   res.end(JSON.stringify(data));
 }
 const ttl = 60 * 60 * 24 * 7;
-const adminUsername = "admin";
 async function authenticate(req, res, setup) {
   const body = await json(req);
   const auth = store.getSetting("credential");
@@ -95,26 +94,33 @@ async function authenticate(req, res, setup) {
   if (record && record.until > now && record.count >= 12)
     bad(429, "尝试次数较多，请稍后再试。");
   if (setup && auth) bad(409, "管理员已创建，请登录。");
-  if (!setup && !auth) bad(409, "请先设置管理员密码。");
+  if (!setup && !auth) bad(409, "请先创建管理员账号。");
+  const username = typeof body.username === "string" ? body.username.trim() : "";
+  if (setup && (!username || username.length > 64 || /[\u0000-\u001f\u007f-\u009f]/u.test(username)))
+    bad(400, "请输入 1 至 64 个字符的管理员用户名，不能包含控制字符。");
   if (
     typeof body.password !== "string" ||
     body.password.length > 256 ||
     (setup && body.password.length < 10)
   )
     bad(400, "请使用 10 至 256 个字符的密码。");
-  if (setup && body.username !== adminUsername) bad(400, "管理员账号为 admin。");
   const [salt, expected] = setup
     ? [randomBytes(16).toString("hex")]
     : auth.split(".");
   const key = await derive(body.password, salt, 64);
   if (setup) {
-    if (
-      !db
-        .prepare("INSERT OR IGNORE INTO settings VALUES('credential',?)")
-        .run(salt + "." + key.toString("hex")).changes
-    )
-      bad(409, "管理员已创建，请登录。");
-  } else if (!timingSafeEqual(key, Buffer.from(expected, "hex")) || body.username !== adminUsername) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (!db.prepare("INSERT OR IGNORE INTO settings VALUES('credential',?)")
+        .run(salt + "." + key.toString("hex")).changes)
+        bad(409, "管理员已创建，请登录。");
+      db.prepare("INSERT OR REPLACE INTO settings VALUES('admin_username',?)").run(username);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  } else if (!timingSafeEqual(key, Buffer.from(expected, "hex")) || username !== (store.getSetting("admin_username") ?? "admin")) {
     attempts.set(address, {
       until: record?.until > now ? record.until : now + 900000,
       count: record?.until > now ? record.count + 1 : 1,

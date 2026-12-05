@@ -227,15 +227,23 @@ test("admin login, same-origin writes, cover upload, public media and logout", a
   for (const route of ["admin/books?q=Dune", "admin/github", "admin/ocr"])
     assert.equal((await fetch(origin + "/api/" + route)).status, 401);
   const password = randomUUID();
-  const credentials = { username: "admin", password };
+  const credentials = { username: "站长.notes", password };
   assert.equal(
     (await post("setup", credentials, "http://unrelated.invalid")).status,
     403,
   );
-  const setup = await post("setup", credentials);
+  for (const username of [undefined, "", "   ", "a".repeat(65), "bad\u0000name"]) {
+    assert.equal((await post("setup", { username, password })).status, 400);
+  }
+  assert.equal((await (await fetch(origin + "/api/session")).json()).setup, true);
+  const setup = await post("setup", { ...credentials, username: "  " + credentials.username + "  " });
   assert.equal(setup.status, 200);
   cookie = setup.headers.get("set-cookie").split(";")[0];
   assert.equal((await post("setup", credentials)).status, 409);
+  const persisted = openStore(join(dir, "content.sqlite"));
+  try {
+    assert.equal(persisted.getSetting("admin_username"), credentials.username);
+  } finally { persisted.db.close(); }
   const image = await readFile(new URL("../dist/assets/edition/thumbs/hackers.webp", import.meta.url));
   const pastedId = randomUUID();
   const retryImage = (bytes) => fetch(origin + "/api/admin/media", {
@@ -282,6 +290,45 @@ test("admin login, same-origin writes, cover upload, public media and logout", a
   );
   assert.equal((await post("login", { ...credentials, password: "invalid" })).status, 401);
   assert.equal((await post("login", { username: "other", password })).status, 401);
+  assert.equal((await post("login", { username: "admin", password })).status, 401);
   assert.equal((await post("login", { password })).status, 401);
   assert.equal((await post("login", credentials)).status, 200);
+  assert.equal((await post("login", { ...credentials, username: " " + credentials.username + " " })).status, 200);
+
+  // Databases created before custom usernames only contain the password hash.
+  const legacy = openStore(join(dir, "content.sqlite"));
+  try { legacy.db.prepare("DELETE FROM settings WHERE key='admin_username'").run(); }
+  finally { legacy.db.close(); }
+  assert.equal((await post("login", { username: "admin", password })).status, 200);
+  assert.equal((await post("login", credentials)).status, 401);
+});
+
+test("concurrent initialization stores one matching username and password without overwriting the winner", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "fieldnotes-setup-"));
+  const child = spawn(process.execPath, ["server/start.js"], {
+    env: { ...process.env, FIELDNOTES_DATA: dir, PORT: "0" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(async () => {
+    const closed = once(child, "close");
+    child.kill();
+    await closed;
+    await rm(dir, { recursive: true, force: true });
+  });
+  const [chunk] = await once(child.stdout, "data");
+  const origin = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const post = (route, data) => fetch(origin + "/api/" + route, {
+    method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify(data),
+  });
+  const candidates = [
+    { username: "first-owner", password: randomUUID() },
+    { username: "second-owner", password: randomUUID() },
+  ];
+  const results = await Promise.all(candidates.map(account => post("setup", account)));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  const winner = candidates[results.findIndex(r => r.status === 200)];
+  const loser = candidates.find(account => account !== winner);
+  assert.equal((await post("login", winner)).status, 200);
+  assert.equal((await post("login", loser)).status, 401);
+  assert.equal((await post("login", { username: winner.username, password: loser.password })).status, 401);
 });

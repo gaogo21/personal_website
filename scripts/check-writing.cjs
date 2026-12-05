@@ -342,6 +342,11 @@ async function checkArticlePreviewAndLinks(context, origin) {
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("dialog", (d) => d.accept());
     await page.goto(origin + "/admin/#training/topic-running/new");
+    await page.getByRole("heading", { name: "创建管理员账号" }).waitFor();
+    const usernameField = page.getByRole("textbox", { name: "管理员用户名" });
+    assert.equal(await usernameField.inputValue(), "");
+    assert.equal(await usernameField.getAttribute("readonly"), null);
+    await usernameField.fill("我的个人志");
     await page.locator("[name=password]").fill("temporary-local-test");
     await page.locator("[name=confirm]").fill("temporary-local-test");
     await page.locator(".auth-card button").click();
