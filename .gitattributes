@@ -1,0 +1,5 @@
+# Normalize text while leaving images, fonts and other binary files intact.
+* text=auto eol=lf
+
+# Preserve upstream vendor formatting without whitespace-check noise.
+dist/vendor/** -whitespace

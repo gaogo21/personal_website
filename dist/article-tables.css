@@ -1,0 +1,48 @@
+/* Use the same available width, including the gutter for editing controls. */
+:is(.editor-table-scroll, .prose-table) {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 16px 0;
+  padding: 32px;
+}
+.editor-table-frame {
+  width: fit-content;
+  min-width: min-content;
+  max-width: 100%;
+  margin: 0;
+}
+:is(.tiptap, .article-prose) table {
+  width: auto;
+  max-width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.75;
+  text-align: start;
+}
+:is(.tiptap, .article-prose) :is(td, th) {
+  box-sizing: border-box;
+  min-width: 6em;
+  height: auto;
+  border: 1px solid #c8ced6;
+  padding: 8px 12px;
+  vertical-align: top;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+:is(.tiptap, .article-prose) th {
+  font-weight: 600;
+  background: #f5f6f8;
+}
+:is(.tiptap, .article-prose) :is(td, th) p {
+  min-height: 1.75em;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

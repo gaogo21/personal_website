@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0b20ab" />
+    <meta
+      name="description"
+      content="一份可以走进去的个人志，收录书架、项目、学习手记和训练记录。"
+    />
+    <title>Fieldnotes 个人志 · 2026 秋</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/type/geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="bookshelf.css" />
+    <link rel="stylesheet" href="article-tables.css" />
+    <script defer src="vendor/gsap.min.js"></script>
+    <script defer src="vendor/ScrollTrigger.min.js"></script>
+    <script>
+      const legacyArticle = new URLSearchParams(location.search).get("article");
+      if (legacyArticle) location.replace("/read/?article=" + encodeURIComponent(legacyArticle) + location.hash);
+    </script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#reading">跳至书架</a>
+    <header class="topbar">
+      <a class="identity" href="#atlas" aria-label="Fieldnotes 首页"
+        ><span class="brandmark" aria-hidden="true"></span><b>Fieldnotes</b
+        ><span class="edition">个人志</span></a
+      >
+      <nav class="tools" aria-label="站点导航">
+        <button id="menu-toggle" aria-expanded="false" aria-controls="menu">
+          章节 <span aria-hidden="true">⌄</span>
+        </button>
+        <button id="search-toggle">
+          <i class="search-icon" aria-hidden="true"></i>检索
+        </button>
+      </nav>
+      <span class="season">Autumn ’26</span
+      ><a class="top-cta" href="#bookshelf">浏览书架</a>
+    </header>
+    <nav id="menu" class="menu" hidden aria-label="章节目录"></nav>
+    <canvas id="reading-sky" aria-hidden="true"></canvas>
+    <nav id="chapter-rail" class="ribbon-nav" aria-label="章节节点"></nav>
+    <main id="universe">
+      <div id="world">
+        <section id="atlas" class="atlas-page" aria-label="个人志总览">
+          <div class="opening-heading">
+            <p class="opening-edition">个人志 <span>／</span> 二〇二六 · 秋</p>
+            <h1 class="opening-title" lang="en">Fieldnotes<span>.</span></h1>
+            <p class="opening-subtitle">阅读、代码与日常观察</p>
+          </div>
+          <canvas class="code-current" aria-hidden="true"></canvas>
+          <nav class="opening-index" aria-label="本期章节"></nav>
+        </section>
+        <div id="chapters"></div>
+        <footer>
+          <a href="#atlas">Fieldnotes <small>回到首页 ↑</small></a
+          ><span>个人志 · 2026 秋</span>
+        </footer>
+      </div>
+    </main>
+    <div class="view-dock">
+      <button
+        id="mode"
+        type="button"
+        lang="en"
+        aria-label="Expo Mode"
+        aria-pressed="false"
+      >
+        <svg
+          viewBox="-12 -12 24 24"
+          width="24"
+          height="24"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path class="mode-hidden-edges" opacity="0" />
+          <path class="mode-outline" d="M-9.5 9.5H9.5V-9.5H-9.5Z" />
+          <path class="mode-curve" d="M-6.5 6.5C0 5.6 4.3 2.3 6.5-6.5" />
+          <circle cx="6.5" cy="-6.5" r="1" fill="currentColor" stroke="none" />
+        </svg>
+        <span class="mode-label" aria-hidden="true">Expo Mode</span>
+      </button>
+    </div>
+    <dialog id="search" aria-label="检索个人志">
+      <div class="dialog-toolbar">
+        <label for="query">检索个人志</label
+        ><button data-dismiss aria-label="关闭检索">关闭 ×</button>
+      </div>
+      <input
+        id="query"
+        type="search"
+        placeholder="输入书名、项目或笔记…"
+        autocomplete="off"
+      />
+      <div id="matches"></div>
+    </dialog>
+    <noscript>请启用 JavaScript 查看交互书架与个人志。</noscript>
+  </body>
+</html>

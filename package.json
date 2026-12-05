@@ -1,0 +1,20 @@
+{
+  "name": "fieldnotes-personal-edition",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "node server/start.js",
+    "test": "node --test",
+    "test:browser": "node scripts/check-writing.cjs"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}

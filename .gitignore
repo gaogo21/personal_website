@@ -1,0 +1,47 @@
+# Installed dependencies (keep package-lock.json tracked).
+node_modules/
+
+# Local content, administrator credentials, sessions and OCR cache.
+/.fieldnotes/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Local environment and credentials; sanitized examples may be committed.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Browser automation, test reports, screenshots and temporary output.
+/.playwright-cli/
+/output/
+/test-results/
+/playwright-report/
+/blob-report/
+/coverage/
+/.nyc_output/
+/.cache/
+/tmp/
+/temp/
+*.log
+
+# OS and editor temporary files.
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea/
+*.swp
+*.swo
+*~
+
+# dist/ contains the maintained frontend and required bundled assets.
+# It must remain tracked: there is currently no frontend build step.

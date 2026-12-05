@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>阅读 · Fieldnotes 个人志</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/article-tables.css">
+  <link rel="stylesheet" href="/read/reading.css">
+  <script>
+    try {
+      const preference = localStorage.getItem("fieldnotes-reading-theme");
+      document.documentElement.dataset.theme = preference === "dark" || (!preference && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    } catch { document.documentElement.dataset.theme = "light"; }
+  </script>
+  <script type="module" src="/read/reading.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#reading-main">跳至正文</a>
+  <header class="reading-header">
+    <a class="reading-brand" href="/">Fieldnotes<span>个人志</span></a>
+    <span class="header-caption">阅读、代码与日常观察</span>
+    <div class="header-actions">
+      <button id="directory-toggle" aria-controls="reading-navigation" aria-expanded="false">目录</button>
+      <button id="theme-toggle" aria-label="切换深色模式">深色</button>
+      <a href="/" id="home-link">返回首页 ↗</a>
+    </div>
+  </header>
+  <div class="reading-layout">
+    <div id="reading-navigation" class="reading-navigation">
+      <nav id="reading-topics" class="reading-topics" aria-label="全部主题"></nav>
+      <aside class="reading-directory" aria-label="主题文章目录">
+        <div class="directory-header"><p class="column-label">内容目录</p><h2 id="directory-title">目录</h2>
+          <input id="directory-search" type="search" placeholder="筛选目录…" aria-label="筛选当前主题的目录">
+        </div>
+        <nav id="directory-tree" aria-label="分主题与文章"></nav>
+      </aside>
+    </div>
+    <main id="reading-main" tabindex="-1"><div class="reading-content" id="reading-content" aria-busy="true"><p class="empty-state" role="status">正在载入内容…</p></div></main>
+  </div>
+</body>
+</html>
