@@ -84,7 +84,7 @@ export function mountLivePreview({ root, button, editor, getArticle, getCatalog,
     if (mobile.matches) return null;
     const container = opened ? paper : main;
     if (!container.scrollTop) return null;
-    const inset = opened ? root.querySelector(".writing-tools").offsetHeight : main.querySelector(".editor-top").offsetHeight;
+    const inset = root.querySelector(".writing-tools").offsetHeight + (opened ? 0 : main.querySelector(".editor-top").offsetHeight);
     const line = container.getBoundingClientRect().top + inset + 12;
     const blocks = [...body.children];
     const index = blocks.findLastIndex(node => node.getBoundingClientRect().top <= line);
@@ -143,7 +143,7 @@ export function mountLivePreview({ root, button, editor, getArticle, getCatalog,
     }
     if (anchor) {
       const container = opened ? paper : main;
-      const inset = opened ? root.querySelector(".writing-tools").offsetHeight : main.querySelector(".editor-top").offsetHeight;
+      const inset = root.querySelector(".writing-tools").offsetHeight + (opened ? 0 : main.querySelector(".editor-top").offsetHeight);
       const rect = body.children[anchor.index].getBoundingClientRect();
       container.scrollTop += rect.top + anchor.fraction * rect.height - container.getBoundingClientRect().top - inset - 12;
     }

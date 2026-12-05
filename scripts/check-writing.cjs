@@ -7,6 +7,81 @@ const { spawn } = require("node:child_process"),
   assert = require("node:assert/strict");
 const sharp = require("sharp");
 
+async function checkBookProportions(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 850 }, reducedMotion: "reduce" });
+  try {
+    await page.route('**/book-proportions-fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><link rel="stylesheet" href="/bookshelf.css"><link rel="stylesheet" href="/admin/studio.css"></head><body style="background:white;padding:30px"><div class="admin-shelf" id="test-shelf"></div><div class="book-preview" id="test-preview"></div><div id="test-stage" style="position:fixed;inset:0;pointer-events:none"></div></body></html>' }));
+    await page.goto(origin + '/book-proportions-fixture');
+    await page.evaluate(async () => {
+      const { shelfMarkup, mountShelf, bookModel, fitBookModels } = await import('/bookshelf.js');
+      const dimensions = [[100,137], [100,200], [180,180], [240,180], [100,137], [100,200], [180,180], [240,180]];
+      const books = dimensions.map(([w,h], i) => {
+        const image = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#15335d"/><rect x="1" y="1" width="${w-2}" height="${h-2}" fill="none" stroke="#f44"/><text x="10" y="35" fill="white">Cover ${i+1}</text></svg>`);
+        return { id: 'fit-' + i, title: 'Cover ' + i, author: '', image, thumbnail: image };
+      });
+      const shelf = document.querySelector('#test-shelf');
+      shelf.innerHTML = shelfMarkup(books);
+      mountShelf(shelf.querySelector('.shelf-viewport'));
+      const preview = document.querySelector('#test-preview');
+      preview.innerHTML = bookModel(books[0]);
+      fitBookModels(preview);
+      await Promise.all([...document.querySelectorAll('.jacket-front img')].map(img => img.decode()));
+    });
+    async function checkRatios() {
+      const measurements = await page.locator('.book-model').evaluateAll(models => models.map(model => {
+        const front = model.querySelector('.jacket-front'), image = front.querySelector('img'), style = getComputedStyle(front);
+        return { actual: parseFloat(style.width) / parseFloat(style.height), expected: image.naturalWidth / image.naturalHeight, fit: getComputedStyle(image).objectFit };
+      }));
+      for (const item of measurements) {
+        assert.ok(Math.abs(item.actual - item.expected) < .001, JSON.stringify(item));
+        assert.equal(item.fit, 'contain');
+      }
+    }
+    await checkRatios();
+    // A replacement image must update the solid even after the initial load.
+    await page.evaluate(async () => {
+      const image = document.querySelector('#test-preview .jacket-front img');
+      image.src = document.querySelectorAll('.shelf-book .jacket-front img')[2].src;
+      await image.decode();
+    });
+    await checkRatios();
+    const projection = await page.evaluate(async () => {
+      const { mountRibbonBooks, projectedBookPose } = await import('/ribbon-books.js');
+      const { RibbonCamera } = await import('/ribbon-geometry.js');
+      const rail = document.querySelector('.shelf-viewport'), stage = document.querySelector('#test-stage');
+      const shelf = mountRibbonBooks(stage, rail, () => {});
+      shelf.measure();
+      const camera = new RibbonCamera();
+      camera.configure(innerWidth, innerHeight, scrollY, 0, 0, 0);
+      shelf.paint(camera);
+      const slots = [...rail.querySelectorAll('.shelf-book')];
+      const result = [...stage.querySelectorAll('.surface-book')].map((hit,i) => {
+        const source = slots[i], box = source.getBoundingClientRect();
+        const actual = projectedBookPose(hit);
+        return actual ? Math.abs(actual.x - box.x - box.width / 2) : 0;
+      });
+      camera.configure(innerWidth, innerHeight, scrollY, 1, 0, 0);
+      shelf.paint(camera);
+      const widths = [...stage.querySelectorAll('.surface-print')].map((print,i) => ({
+        projected: parseFloat(getComputedStyle(print).getPropertyValue('--jacket-width')),
+        source: parseFloat(getComputedStyle(slots[i].querySelector('.book-model')).width),
+      }));
+      shelf.hide();
+      return { result, widths };
+    });
+    assert.ok(projection.result.every(delta => delta < 1));
+    for (const widths of projection.widths) assert.ok(Math.abs(widths.projected - widths.source) < .01);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkRatios();
+    const books = page.locator('.shelf-book');
+    await books.first().focus();
+    await page.keyboard.press('End');
+    await page.waitForFunction(() => document.activeElement?.dataset.book === 'fit-7');
+    assert.ok(await page.locator('.shelf-viewport').evaluate(node => node.scrollLeft > 0));
+    console.log('Cover aspect ratios, image replacement, uncropped 3D faces, individual projection widths and mobile shelf navigation passed.');
+  } finally { await page.close(); }
+}
+
 async function checkReadingNavigation(browser, origin) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, colorScheme: "light" });
   const page = await context.newPage();
@@ -331,6 +406,7 @@ async function checkArticlePreviewAndLinks(context, origin) {
       origin = url.origin;
     browser = await chromium.launch({ channel: "chrome" });
     await checkTrainingOrbit(browser, origin);
+    await checkBookProportions(browser, origin);
     const ctx = await browser.newContext({
         viewport: { width: 1200, height: 860 },
         permissions: ["clipboard-read", "clipboard-write"],
@@ -390,21 +466,7 @@ async function checkArticlePreviewAndLinks(context, origin) {
           },
         }),
       );
-      await ctx.route("**/api/admin/books?**", (route) =>
-        route.fulfill({
-          json: [
-            {
-              title: "Dune",
-              author: "Frank Herbert",
-              image:
-                "https://covers.openlibrary.org/b/isbn/9780441172719-L.jpg?default=false",
-            },
-          ],
-        }),
-      );
-      await ctx.route("https://covers.openlibrary.org/**", (route) =>
-        route.fulfill({ contentType: "image/png", body: png }),
-      );
+
     }
     await body.fill("起点");
     await page.keyboard.press("End");
@@ -632,16 +694,14 @@ async function checkArticlePreviewAndLinks(context, origin) {
     );
     await page.locator("button[data-section=reading]").click();
     await page.locator("[data-action=new-group]").first().click();
-    await dialog.locator("[name=bookQuery]").fill("9780441172719");
-    await dialog.locator("[data-books]").click();
-    await dialog.locator("[data-pick]").first().waitFor({ timeout: 45000 });
-    await dialog.locator("[data-pick]").first().click();
-    assert.equal(await dialog.locator("[name=title]").inputValue(), "Dune");
+    await dialog.locator('[name=coverMode][value=manual]').check();
+    await dialog.locator('[name=title]').fill('Dune');
+    await dialog.locator('[name=cover]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png });
     assert.equal(await dialog.locator(".book-preview .book-model").count(), 1);
     await submit.click();
     await dialog.waitFor({ state: "detached" });
     const book = (await site()).find((b) => b.title === "Dune");
-    assert.ok(book.image.includes("/isbn/9780441172719"));
+    assert.ok(book.image.startsWith("/media/"));
     const front = await ctx.newPage();
     await front.goto(origin + "/#bookshelf");
     const slot = front.locator('.shelf-book[data-book="' + book.id + '"]');
@@ -843,7 +903,7 @@ async function checkArticlePreviewAndLinks(context, origin) {
     await checkReadingNavigation(browser, origin);
     assert.deepEqual(errors, []);
     console.log(
-      "ISBN lookup, jacket preview, shelf, reader and mobile camera layout passed.",
+      "Manual book cover, jacket preview, shelf, reader and mobile camera layout passed.",
     );
   } finally {
     await browser?.close();

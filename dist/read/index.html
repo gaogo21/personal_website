@@ -12,6 +12,10 @@
     try {
       const preference = localStorage.getItem("fieldnotes-reading-theme");
       document.documentElement.dataset.theme = preference === "dark" || (!preference && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+      const legacyNavigation = localStorage.getItem("fieldnotes-reading-navigation") === "collapsed" ? "collapsed" : "expanded";
+      for (const panel of ["topics", "directory"]) {
+        document.documentElement.dataset[panel] = (localStorage.getItem("fieldnotes-reading-" + panel) || legacyNavigation) === "collapsed" ? "collapsed" : "expanded";
+      }
     } catch { document.documentElement.dataset.theme = "light"; }
   </script>
   <script type="module" src="/read/reading.js"></script>
@@ -20,23 +24,39 @@
   <a class="skip-link" href="#reading-main">跳至正文</a>
   <header class="reading-header">
     <a class="reading-brand" href="/">Fieldnotes<span>个人志</span></a>
+    <button id="topics-restore" class="navigation-toggle panel-restore" data-panel-toggle="topics" type="button" aria-controls="reading-topics" aria-expanded="false" aria-label="展开全部主题" title="展开全部主题">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M9.5 4v16"/></svg>
+    </button>
+    <button id="directory-restore" class="navigation-toggle panel-restore" data-panel-toggle="directory" type="button" aria-controls="reading-directory" aria-expanded="false" aria-label="展开内容目录" title="展开内容目录">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M14.5 4v16"/></svg>
+    </button>
+    <button id="article-toc-restore" class="navigation-toggle" type="button" aria-controls="article-toc" aria-expanded="false" aria-label="展开本文目录" title="展开本文目录" hidden>
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>
+    </button>
     <span class="header-caption">阅读、代码与日常观察</span>
     <div class="header-actions">
-      <button id="directory-toggle" aria-controls="reading-navigation" aria-expanded="false">目录</button>
       <button id="theme-toggle" aria-label="切换深色模式">深色</button>
       <a href="/" id="home-link">返回首页 ↗</a>
     </div>
   </header>
   <div class="reading-layout">
     <div id="reading-navigation" class="reading-navigation">
-      <nav id="reading-topics" class="reading-topics" aria-label="全部主题"></nav>
-      <aside class="reading-directory" aria-label="主题文章目录">
-        <div class="directory-header"><p class="column-label">内容目录</p><h2 id="directory-title">目录</h2>
+      <nav id="reading-topics" class="reading-topics" aria-label="全部主题">
+        <div class="panel-heading topics-heading"><p class="column-label">全部主题</p><button id="topics-toggle" class="navigation-toggle" data-panel-toggle="topics" type="button" aria-controls="reading-topics" aria-expanded="true" aria-label="收起全部主题" title="收起全部主题"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div>
+        <div id="topic-links"></div>
+      </nav>
+      <aside id="reading-directory" class="reading-directory" aria-label="主题文章目录">
+        <div class="directory-header"><div class="panel-heading directory-heading"><p class="column-label">内容目录</p><button id="directory-toggle" class="navigation-toggle" data-panel-toggle="directory" type="button" aria-controls="reading-directory" aria-expanded="true" aria-label="收起内容目录" title="收起内容目录"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div><h2 id="directory-title">目录</h2>
           <input id="directory-search" type="search" placeholder="筛选目录…" aria-label="筛选当前主题的目录">
         </div>
         <nav id="directory-tree" aria-label="分主题与文章"></nav>
       </aside>
     </div>
+    <aside id="article-toc" class="article-toc" aria-label="本文目录" hidden>
+      <div class="panel-heading article-toc-heading"><h2 class="column-label">本文目录</h2><button id="article-toc-toggle" class="navigation-toggle" type="button" aria-controls="article-toc" aria-expanded="true" aria-label="收起本文目录" title="收起本文目录"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div>
+      <nav id="article-toc-links" class="article-toc-links" aria-label="文章章节"></nav>
+      <div id="article-toc-resize" class="article-toc-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="article-toc" aria-label="调整本文目录宽度" aria-valuemin="160" aria-valuemax="520" aria-valuenow="220" title="左右拖动调整目录宽度，双击恢复默认"></div>
+    </aside>
     <main id="reading-main" tabindex="-1"><div class="reading-content" id="reading-content" aria-busy="true"><p class="empty-state" role="status">正在载入内容…</p></div></main>
   </div>
 </body>

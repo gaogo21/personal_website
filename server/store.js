@@ -353,7 +353,8 @@ export function openStore(path) {
       node.content?.forEach(collect);
     }
     for (const g of catalog)
-      if (g.image.startsWith("/media/")) media.add(g.image.slice(7));
+      for (const image of [g.image, g.thumbnail])
+        if (image?.startsWith("/media/")) media.add(image.slice(7));
     for (const r of db
       .prepare(
         "SELECT id,parent,published FROM articles WHERE published IS NOT NULL ORDER BY rowid",

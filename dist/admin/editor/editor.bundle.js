@@ -1,3 +1,5 @@
+import { createSelectMenu } from "../select-menu.js";
+
 /*!
 @floating-ui/core@1.8.0
 @floating-ui/dom@1.8.0
@@ -11798,7 +11800,7 @@ var J = Object.freeze({
 	JsonDepth: 12,
 	CodeScalars: 3e4,
 	TableRows: 20,
-	TableColumns: 6,
+	TableColumns: 7,
 	CellScalars: 2e3
 }), Zf = Object.freeze([
 	"plaintext",
@@ -11970,8 +11972,9 @@ function gp(e, { newHeadingIds: t = !1, schemaVersion: n = 2 } = {}) {
 				]), [
 					1,
 					2,
-					3
-				].includes(u.level) || Y("正文仅支持一级至三级标题。"), u.id != null && !pp(u.id) && Y("标题锚点格式不正确。");
+					3,
+					4
+				].includes(u.level) || Y("正文仅支持一级至四级标题。"), u.id != null && !pp(u.id) && Y("标题锚点格式不正确。");
 				let e = t || u.id == null ? crypto.randomUUID() : u.id.toLowerCase();
 				i.has(e) && (e = crypto.randomUUID()), i.add(e), l.attrs = {
 					level: u.level,
@@ -12068,7 +12071,7 @@ function gp(e, { newHeadingIds: t = !1, schemaVersion: n = 2 } = {}) {
 		let m = hp;
 		if (e.type === "listItem" && l.content[0].type !== "paragraph" && Y("列表项须从普通段落开始。"), e.type === "codeBlock" && (dp(m(l)) > J.CodeScalars || l.content.some((e) => e.marks?.length)) && Y("代码块仅支持限定长度的纯文本。"), ["tableCell", "tableHeader"].includes(e.type) && dp(m(l)) > J.CellScalars && Y("每个表格单元最多 2000 个字符。"), e.type === "table") {
 			let e = l.content[0]?.content.length;
-			(l.content.length > J.TableRows || e < 1 || e > J.TableColumns || l.content.some((t, n) => t.content.length !== e || n > 0 && t.content.some((e) => e.type === "tableHeader")) || new Set(l.content[0].content.map((e) => e.type)).size > 1) && Y("表格须为 1 至 20 行、1 至 6 列，表头仅在第一整行。");
+			(l.content.length > J.TableRows || e < 1 || e > J.TableColumns || l.content.some((t, n) => t.content.length !== e || n > 0 && t.content.some((e) => e.type === "tableHeader")) || new Set(l.content[0].content.map((e) => e.type)).size > 1) && Y("表格须为 1 至 20 行、1 至 7 列，表头仅在第一整行。");
 		}
 		return l;
 	}
@@ -18312,7 +18315,7 @@ function Xb({ node: e, editor: t, getPos: n }) {
 	function P({ transaction: e } = {}) {
 		(!e || e.selectionSet || e.docChanged) && M(), i = Math.max(0, Math.min(i, r.childCount - 1)), a = Math.max(0, Math.min(a, r.firstChild.childCount - 1)), h.dataset.row = String(i), h.dataset.column = String(a), m.dataset.editable = String(t.isEditable), y.forEach((e) => {
 			e.disabled = !t.isEditable;
-		}), D.disabled ||= r.firstChild.childCount >= J.TableColumns, O.disabled ||= r.childCount >= J.TableRows, x(D, D.disabled && t.isEditable ? "最多 6 列" : "在右侧新增列"), x(O, O.disabled && t.isEditable ? "最多 20 行" : "在下方新增行"), x(k, r.childCount === 1 ? "删除最后一行，将移除整个表格" : `删除第 ${i + 1} 行`), x(A, r.firstChild.childCount === 1 ? "删除最后一列，将移除整个表格" : `删除第 ${a + 1} 列`), x(j, o ? "删除整个表格" : "选择整个表格"), j.textContent = o ? "−" : "▦", j.setAttribute("aria-pressed", String(o)), S(c), o && (c === "corner" || j.matches(":focus-visible")) && (s = "table"), N(), cancelAnimationFrame(u), u = requestAnimationFrame(N);
+		}), D.disabled ||= r.firstChild.childCount >= J.TableColumns, O.disabled ||= r.childCount >= J.TableRows, x(D, D.disabled && t.isEditable ? "最多 7 列" : "在右侧新增列"), x(O, O.disabled && t.isEditable ? "最多 20 行" : "在下方新增行"), x(k, r.childCount === 1 ? "删除最后一行，将移除整个表格" : `删除第 ${i + 1} 行`), x(A, r.firstChild.childCount === 1 ? "删除最后一列，将移除整个表格" : `删除第 ${a + 1} 列`), x(j, o ? "删除整个表格" : "选择整个表格"), j.textContent = o ? "−" : "▦", j.setAttribute("aria-pressed", String(o)), S(c), o && (c === "corner" || j.matches(":focus-visible")) && (s = "table"), N(), cancelAnimationFrame(u), u = requestAnimationFrame(N);
 	}
 	_.addEventListener("pointermove", (e) => {
 		let t = e.target.closest?.("td,th");
@@ -22117,12 +22120,15 @@ function oS({ node: e, editor: t, getPos: n }) {
 	let s = document.createElement("select");
 	s.className = "code-language-select", s.setAttribute("aria-label", "代码块语言");
 	let c = document.createElement("option");
-	c.value = "", c.textContent = "选择语言", c.disabled = !0, c.hidden = !0, s.append(c);
+	c.value = "plaintext", c.textContent = "纯文本", s.append(c);
 	for (let e of nS) {
 		let t = document.createElement("option");
 		t.value = e, t.textContent = tS(e), s.append(t);
 	}
 	a.append(o, s);
+	const languageMenu = createSelectMenu(s);
+	languageMenu.root.classList.add("code-language-picker");
+	languageMenu.menu.classList.add("code-language-options");
 	let l = document.createElement("div");
 	l.className = "code-scroll";
 	let u = document.createElement("div");
@@ -22135,13 +22141,19 @@ function oS({ node: e, editor: t, getPos: n }) {
 		s.disabled = !t.isEditable;
 	}, m = () => {
 		let e = eS(r.attrs.language);
-		i.dataset.language = e, s.value = nS.includes(e) ? e : "", f.className = `hljs language-${e}`, d.style.textAlign = r.attrs.textAlign || "left", iS(u, r.textContent), p();
+		i.dataset.language = e, s.value = e, f.className = `hljs language-${e}`, iS(u, r.textContent), p(), languageMenu.sync();
 	};
 	return s.addEventListener("change", () => {
-		t.isEditable && typeof n() == "number" && (nS.includes(s.value) ? (t.view.dispatch(t.state.tr.setNodeMarkup(n(), void 0, {
+		const pos = n();
+		if (!t.isEditable || typeof pos !== "number") return;
+		if (!Zf.includes(s.value)) { m(); return; }
+		const caret = t.state.selection.from;
+		t.view.dispatch(t.state.tr.setNodeMarkup(pos, void 0, {
 			...r.attrs,
 			language: eS(s.value)
-		})), t.view.focus()) : m());
+		}));
+		t.commands.setTextSelection(Math.max(pos + 1, Math.min(caret, pos + r.nodeSize - 1)));
+		queueMicrotask(() => { if (!t.isDestroyed) t.view.focus(); });
 	}), t.on("transaction", p), m(), {
 		dom: i,
 		contentDOM: f,
@@ -22152,6 +22164,7 @@ function oS({ node: e, editor: t, getPos: n }) {
 		ignoreMutation: (e) => e.type !== "selection" && !f.contains(e.target) && e.target !== f,
 		destroy() {
 			t.off("transaction", p);
+			languageMenu.destroy();
 		}
 	};
 }
@@ -22171,7 +22184,8 @@ var sS = Up.extend({ addAttributes() {
 } }).configure({ levels: [
 	1,
 	2,
-	3
+	3,
+	4
 ] }), cS = S_.extend({ addAttributes() {
 	return { start: {
 		default: 1,
@@ -22414,7 +22428,7 @@ var xS = /* @__PURE__ */ new Set([
 	"BUTTON",
 	"SELECT",
 	"TEXTAREA"
-]), SS = /* @__PURE__ */ new Set(/* @__PURE__ */ "P.BR.H1.H2.H3.UL.OL.LI.BLOCKQUOTE.HR.PRE.CODE.STRONG.B.EM.I.S.STRIKE.DEL.SPAN.A.TABLE.THEAD.TBODY.TFOOT.TR.TD.TH".split("."));
+]), SS = /* @__PURE__ */ new Set(/* @__PURE__ */ "P.BR.H1.H2.H3.H4.UL.OL.LI.BLOCKQUOTE.HR.PRE.CODE.STRONG.B.EM.I.S.STRIKE.DEL.SPAN.A.TABLE.THEAD.TBODY.TFOOT.TR.TD.TH".split("."));
 function CS(e, { html: t = "", plain: n = "" }) {
 	if (new TextEncoder().encode(t || n).length > J.JsonBytes) throw Error("粘贴内容超过允许大小。");
 	if (!t) return gp({
@@ -22448,6 +22462,7 @@ function CS(e, { html: t = "", plain: n = "" }) {
 			"H1",
 			"H2",
 			"H3",
+			"H4",
 			"PRE",
 			"TD",
 			"TH"
@@ -22483,7 +22498,7 @@ function CS(e, { html: t = "", plain: n = "" }) {
 		let t = [...e.querySelectorAll("tr")];
 		if (!t.length || t.length > J.TableRows) throw Error("粘贴表格最多 20 行。");
 		let n = Math.max(...t.map((e) => e.children.length));
-		if (n < 1 || n > J.TableColumns) throw Error("粘贴表格最多 6 列。");
+		if (n < 1 || n > J.TableColumns) throw Error("粘贴表格最多 7 列。");
 		t.forEach((e, t) => {
 			let r = t === 0 && [...e.children].some((e) => e.tagName === "TH");
 			for (let n of [...e.children]) if (!["TD", "TH"].includes(n.tagName)) n.remove();
@@ -22493,7 +22508,7 @@ function CS(e, { html: t = "", plain: n = "" }) {
 			}
 			for (; e.children.length < n;) e.append(document.createElement(r ? "th" : "td"));
 			for (let t of e.children) {
-				for (let e of [...t.querySelectorAll("h1,h2,h3,pre,blockquote,ul,ol,li,table,hr")]) {
+				for (let e of [...t.querySelectorAll("h1,h2,h3,h4,pre,blockquote,ul,ol,li,table,hr")]) {
 					let t = document.createElement("p");
 					t.style.textAlign = e.style.textAlign, t.textContent = e.textContent, e.replaceWith(t);
 				}
@@ -24133,7 +24148,8 @@ function Fw(e, t, { invoke: n, onInsertMedia: r }) {
 		for (let n of [
 			1,
 			2,
-			3
+			3,
+			4
 		]) m(e, `${n} 级标题`, () => g(n), t.isActive("heading", { level: n }));
 	}, () => !u()), f();
 	for (let [e, t, n] of [
@@ -24153,14 +24169,12 @@ function Fw(e, t, { invoke: n, onInsertMedia: r }) {
 			"strikethrough"
 		]
 	]) d(t, n, () => c().toggleMark(e).run());
-	let _ = p("代码块", "square-code", (e) => {
-		e.classList.add("editor-code-language-popup");
-		for (let n of nS) {
-			let r = m(e, tS(n), () => rx(c(), (e) => e.setCodeBlock({ language: n })), t.isActive("codeBlock", { language: n }));
-			r.dataset.language = n;
-		}
-	}, () => !u(), { maxHeight: 300 });
+	let _ = d("代码块", "square-code", () => {
+		s.close();
+		rx(t.chain().focus(), (chain) => chain.toggleCodeBlock({ language: "plaintext" }));
+	}, () => !u());
 	_.classList.add("editor-code-trigger");
+	_.setAttribute("aria-pressed", "false");
 	let v = document.createElement("span");
 	v.className = "editor-code-label", v.textContent = "代码块", _.insertBefore(v, _.querySelector(".editor-arrow")), p("链接", "link", (e) => {
 		let n = h(e, "链接地址", "url", t.getAttributes("link").href || "");
@@ -24232,6 +24246,7 @@ function Fw(e, t, { invoke: n, onInsertMedia: r }) {
 	return {
 		update() {
 			for (let { el: e, available: n } of o) e.disabled = !t.isEditable || !n();
+			_.setAttribute("aria-pressed", String(t.isActive("codeBlock")));
 			let e = nx(t.state), n = e.mixed ? "mixed" : e.value || "left";
 			b.dataset.alignment !== n && (b.dataset.alignment = n), b.setAttribute("aria-description", e.mixed ? "所选段落的对齐方式不同" : y[e.value || "left"]), t.isEditable || s.close();
 		},
@@ -24358,7 +24373,7 @@ function zw(e, { content: t = Lw(), onUpdate: n = () => {}, onError: r = () => {
 		}), o = j("首行为表头", { type: "checkbox" });
 		o.checked = !0, k("插入表格", () => {
 			let e = Number(i.value), t = Number(a.value);
-			if (!Number.isInteger(e) || !Number.isInteger(t) || e < 1 || e > J.TableRows || t < 1 || t > J.TableColumns) throw Error("表格须为 1 至 20 行、1 至 6 列。");
+			if (!Number.isInteger(e) || !Number.isInteger(t) || e < 1 || e > J.TableRows || t < 1 || t > J.TableColumns) throw Error("表格须为 1 至 20 行、1 至 7 列。");
 			p.chain().focus().insertContent({
 				type: "table",
 				content: Array.from({ length: e }, (e, n) => ({

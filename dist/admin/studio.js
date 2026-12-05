@@ -1,10 +1,9 @@
 import {
-  bookSearchFields,
   workshopFields,
   bindWorkshop,
-  bindBookSearch,
   previewBook,
 } from "./catalog-import.js";
+import { generationFields, bindGenerationForm, createGenerationTasks } from "./image-generation.js";
 import { draftsFor, draftSession } from "./local-drafts.js";
 import { writingImages } from "./writing-images.js";
 import { icon } from "./icons.js";
@@ -35,6 +34,7 @@ let catalog,
   editing,
   images,
   livePreview,
+  formattingObserver,
   localDraft,
   snapshotRevision = 0,
   backedUp = false,
@@ -88,6 +88,28 @@ async function upload(file, imageId) {
     body: file,
   });
 }
+let generationSignature = null, pendingGeneratedBooks = false;
+const generationTasks = createGenerationTasks({
+  api,
+  onError: message => tell(message, true),
+  async onUpdate({ jobs, completed }) {
+    if (!catalog) return;
+    const signature = jobs.filter(job => job.status === "succeeded").map(job => job.id + ":" + job.updatedAt).join("|");
+    if ((generationSignature !== null && signature !== generationSignature) || completed.length) {
+      const latest = await api("admin/catalog");
+      if (!catalog) return;
+      catalog = latest;
+      pendingGeneratedBooks = true;
+      channel?.postMessage("published");
+    }
+    generationSignature = signature;
+    if (pendingGeneratedBooks && view !== "writer" && !busy && !document.querySelector("dialog[open]")) {
+      pendingGeneratedBooks = false;
+      await loadRoute();
+    }
+    if (completed.length) tell(completed.length === 1 ? "《" + completed[0].title + "》已生成并上架" : completed.length + " 本书已生成并上架");
+  },
+});
 function changed() {
   dirty = true;
   const b = app.querySelector("#save-state");
@@ -113,6 +135,8 @@ function checkpoint() {
 function resetView() {
   ++snapshotRevision;
   backedUp = false;
+  formattingObserver?.disconnect();
+  formattingObserver = null;
   livePreview?.dispose();
   livePreview = null;
   images?.dispose();
@@ -171,6 +195,8 @@ function login(setup) {
       });
       catalog = await api("admin/catalog");
       await loadRoute();
+      generationSignature = null;
+      generationTasks.start();
     } catch (err) {
       f.querySelector(".inline-error").textContent = err.message;
     } finally {
@@ -184,6 +210,8 @@ function brand() {
 
 let collapsed = localStorage.getItem("studio-nav") === "compact";
 let shelfMode = localStorage.getItem("studio-books") === "shelf";
+let outlineCollapsed = false;
+try { outlineCollapsed = localStorage.getItem("studio-outline") === "collapsed"; } catch { /* The outline also works without storage. */ }
 
 function shell(main) {
   const links = Object.entries(chapters)
@@ -560,12 +588,14 @@ function groupSheet(edit) {
     unit = chapters[section][1],
     book = section === "reading",
     topic = unit === "主题";
-  let cover;
+  let cover, generation;
+  const requestId = crypto.randomUUID();
   sheet(
     (edit ? "编辑" : "新增") + unit,
-    `${book ? bookSearchFields : ""}${section === "works" ? workshopFields(g) : ""}<label>${unit}名称 <small>必填</small><input name="title" required maxlength="160" value="${esc(g.title)}" autofocus></label>
+    `${section === "works" ? workshopFields(g) : ""}<label>${unit}名称 <small>必填</small><input name="title" required maxlength="160" value="${esc(g.title)}" autofocus></label>
+    ${book ? `<div class="cover-mode" role="group" aria-label="封面方式"><label><input type="radio" name="coverMode" value="ai" ${edit ? "" : "checked"}>AI 生成封面</label><label><input type="radio" name="coverMode" value="manual" ${edit ? "checked" : ""}>${edit ? "使用现有 / 上传封面" : "手动上传封面"}</label></div>${generationFields}<div data-manual-cover>` : ""}
     ${coverField(book ? "正面封面" : topic ? "主题封面" : "项目封面", g.image, book ? "书脊和封底会从封面自动生成。" : "", book || topic)}
-    ${book ? '<div class="book-preview" aria-label="立体封面预览" hidden></div>' : ""}
+    ${book ? '<div class="book-preview" aria-label="立体封面预览" hidden></div></div>' : ""}
     ${book ? `<label>作者 <small>选填</small><input name="author" maxlength="160" value="${esc(g.author)}"></label><label>分类 <small>选填</small><input name="category" maxlength="80" value="${esc(g.category)}"></label>` : ""}
     ${section === "works" ? `<label>副标题 <small>选填</small><input name="subtitle" maxlength="160" value="${esc(g.subtitle)}"></label>` : ""}
     <label>${topic ? "主题简介" : "简介"} <small>${topic ? "必填" : "选填"}</small><textarea name="text" ${topic ? "required" : ""} rows="3" maxlength="4000">${esc(g.text)}</textarea></label>`,
@@ -574,6 +604,17 @@ function groupSheet(edit) {
         throw Error("请填写" + unit + "名称。");
       if (topic && !f.elements.text.value.trim())
         throw Error("请填写主题简介。");
+      if (book && generation.isAI()) {
+        const { job } = await post("admin/image-generation/jobs", {
+          requestId,
+          settings: generation.settings(),
+          book: { id: g.id, version: g.version, title: f.elements.title.value,
+            author: f.elements.author.value, category: f.elements.category.value, text: f.elements.text.value },
+        });
+        document.dispatchEvent(new CustomEvent("cover-job-created", { detail: job }));
+        tell("《" + job.title + "》已提交，可关闭页面，完成后会自动上架");
+        return;
+      }
       const image = cover ? await cover.read() : g.image;
       const saved = await post("admin/groups", {
         id: g.id,
@@ -610,8 +651,8 @@ function groupSheet(edit) {
       if (!f.elements.cover) return;
       cover = bindCover(f, g.image);
       if (book) {
-        bindBookSearch(f, cover, api);
         previewBook(f, cover);
+        generation = bindGenerationForm(f, api, { hasCover: !!g.image });
       }
       if (section === "works") bindWorkshop(f, api);
       f.closest("dialog").addEventListener("close", cover.dispose, {
@@ -663,6 +704,16 @@ function outline() {
         )
         .join("")
     : "<p>添加标题后在这里导航。</p>";
+}
+function updateOutlineLayout() {
+  const manuscript = app.querySelector(".manuscript");
+  const button = manuscript?.querySelector("[data-action=toggle-outline]");
+  if (!button) return;
+  manuscript.classList.toggle("outline-collapsed", outlineCollapsed);
+  manuscript.querySelector("#outline").hidden = outlineCollapsed;
+  button.title = outlineCollapsed ? "展开文章大纲" : "收起文章大纲";
+  button.setAttribute("aria-label", button.title);
+  button.setAttribute("aria-expanded", String(!outlineCollapsed));
 }
 async function articlePicker() {
   if (!editor || document.querySelector("dialog[open]")) return;
@@ -783,9 +834,10 @@ function writer(value, draftPath, recovered) {
         <header><strong>预览</strong><button type="button" class="soft action" data-return-editor>返回编辑</button></header>
         <iframe title="文章实时预览" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
       </section>
-      <aside class="inspector outline"><div class="inspect-row">${icon("article")}<span id="save-state">${esc(value.state)}</span></div>
-      <section><h2>文章大纲</h2><div id="outline"></div></section>${value.state === "已发布" || value.state === "有未发布修改" ? ctl("withdraw", "撤回发布", "withdraw", "text-action", true) : ""}</aside></div>`,
+      <aside class="inspector outline" aria-label="文章大纲"><div class="inspect-row">${icon("article")}<span id="save-state" role="status">${esc(value.state)}</span></div>
+      <section class="outline-section"><div class="outline-heading"><h2>文章大纲</h2><button type="button" data-action="toggle-outline" class="icon-only outline-toggle" aria-controls="outline" aria-expanded="true" aria-label="收起文章大纲" title="收起文章大纲">${icon("panel")}</button></div><nav id="outline" aria-label="文章标题导航"></nav></section>${value.state === "已发布" || value.state === "有未发布修改" ? ctl("withdraw", "撤回发布", "withdraw", "text-action", true) : ""}</aside></div>`,
   );
+  updateOutlineLayout();
   localDraft = draftSession(draftPath, value.version, recovered);
   images = writingImages({
     getEditor: () => editor,
@@ -837,6 +889,12 @@ function writer(value, draftPath, recovered) {
   previewButton.innerHTML = icon("eye");
   previewButton.onmousedown = event => event.preventDefault();
   app.querySelector("#formatting .body-editor-toolbar").append(previewButton);
+  const formatting = app.querySelector("#formatting");
+  const main = app.querySelector(".main");
+  const updateFormattingHeight = () => main.style.setProperty("--formatting-height", formatting.offsetHeight + "px");
+  formattingObserver = new ResizeObserver(updateFormattingHeight);
+  formattingObserver.observe(formatting);
+  updateFormattingHeight();
   livePreview = mountLivePreview({
     root: app.querySelector(".manuscript"),
     button: previewButton,
@@ -957,6 +1015,11 @@ async function action(e) {
     return go(pathFor(section, selected) + "/" + b.dataset.article);
   if (b.dataset.heading) return editor?.scrollToHeading(b.dataset.heading);
   switch (b.dataset.action) {
+    case "toggle-outline":
+      outlineCollapsed = !outlineCollapsed;
+      updateOutlineLayout();
+      try { localStorage.setItem("studio-outline", outlineCollapsed ? "collapsed" : "expanded"); } catch { /* Keep the toggle usable without storage. */ }
+      return;
     case "preview":
       return livePreview?.toggle();
     case "collapse": {
@@ -1009,6 +1072,9 @@ async function action(e) {
     case "logout":
       if (!leaveOkay()) return;
       await post("admin/logout", {});
+      generationTasks.stop();
+      generationSignature = null;
+      pendingGeneratedBooks = false;
       catalog = null;
       login(false);
       return;
@@ -1043,6 +1109,7 @@ try {
   if (session.authenticated) {
     catalog = await api("admin/catalog");
     await loadRoute();
+    generationTasks.start();
   } else login(session.setup);
 } catch (err) {
   app.textContent = err.message;

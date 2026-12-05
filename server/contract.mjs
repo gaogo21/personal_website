@@ -117,7 +117,7 @@ export function normalizeDocument(input, { newHeadingIds = false, schemaVersion 
       case 'hardBreak': exactKeys(attrs, []); break;
       case 'heading': {
         exactKeys(attrs, ['level', 'id', 'textAlign']);
-        if (![1, 2, 3].includes(attrs.level)) fail('正文仅支持一级至三级标题。');
+        if (![1, 2, 3, 4].includes(attrs.level)) fail('正文仅支持一级至四级标题。');
         if (attrs.id != null && !uuid(attrs.id)) fail('标题锚点格式不正确。');
         let id = newHeadingIds || attrs.id == null ? crypto.randomUUID() : attrs.id.toLowerCase();
         if (headingIds.has(id)) id = crypto.randomUUID();
@@ -184,7 +184,7 @@ export function normalizeDocument(input, { newHeadingIds = false, schemaVersion 
     if (['tableCell', 'tableHeader'].includes(node.type) && scalarLength(contentText(out)) > CONTENT_LIMITS.CellScalars) fail('每个表格单元最多 2000 个字符。');
     if (node.type === 'table') {
       const columns = out.content[0]?.content.length;
-      if (out.content.length > CONTENT_LIMITS.TableRows || columns < 1 || columns > CONTENT_LIMITS.TableColumns || out.content.some((row, index) => row.content.length !== columns || (index > 0 && row.content.some(cell => cell.type === 'tableHeader'))) || new Set(out.content[0].content.map(cell => cell.type)).size > 1) fail('表格须为 1 至 20 行、1 至 6 列，表头仅在第一整行。');
+      if (out.content.length > CONTENT_LIMITS.TableRows || columns < 1 || columns > CONTENT_LIMITS.TableColumns || out.content.some((row, index) => row.content.length !== columns || (index > 0 && row.content.some(cell => cell.type === 'tableHeader'))) || new Set(out.content[0].content.map(cell => cell.type)).size > 1) fail('表格须为 1 至 20 行、1 至 7 列，表头仅在第一整行。');
     }
     return out;
   }

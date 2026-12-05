@@ -1,0 +1,174 @@
+/* The node view and Lowlight decorations share one code frame in every editor. */
+.tiptap .code-window {
+  --code-background: #1e1e1e;
+  --code-line: #343434;
+  margin: 22px 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--code-line);
+  border-radius: 8px;
+  background: var(--code-background);
+  color: #d4d4d4;
+  color-scheme: dark;
+  text-align: left;
+  white-space: normal;
+}
+.code-window .code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 39px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--code-line);
+  background: #252526;
+  user-select: none;
+}
+.code-window-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+.code-window-controls i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.code-window-controls i:nth-child(2) { background: #febc2e; }
+.code-window-controls i:nth-child(3) { background: #28c840; }
+.code-window .code-scroll {
+  display: grid;
+  grid-template-columns: max-content minmax(max-content, 1fr);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+  overscroll-behavior-x: contain;
+}
+.tiptap .code-window pre,
+.tiptap .code-window pre > code,
+.tiptap .code-window .code-lines {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 22px;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  tab-size: 4;
+}
+.tiptap .code-window pre {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 18px 14px 12px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.tiptap .code-window pre > code {
+  display: block;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  caret-color: #fff;
+  text-align: left;
+}
+.tiptap .code-window .code-lines {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 42px;
+  padding: 14px 12px 14px 14px;
+  border-right: 1px solid var(--code-line);
+  background: var(--code-background);
+  color: #858585;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
+}
+.code-header .code-language-picker { width: 142px; margin: 0 0 0 auto; }
+.code-header .studio-select-trigger {
+  min-height: 27px;
+  padding: 3px 8px;
+  border: 1px solid #454545;
+  border-radius: 4px;
+  background: #2d2d30;
+  color: #d4d4d4;
+  box-shadow: none;
+  font-size: 12px;
+  line-height: 19px;
+  text-align: left;
+}
+.code-header .studio-select-trigger:hover,
+.code-header .studio-select-trigger[aria-expanded="true"] {
+  border-color: #777;
+  background: #37373d;
+  box-shadow: none;
+}
+.code-header .studio-select-trigger:focus-visible {
+  outline: 1px solid #75beff;
+  outline-offset: 1px;
+}
+.code-header .studio-select-value { color: inherit; }
+.code-header .studio-select-arrow { width: 12px; height: 12px; color: #aaa; }
+.code-language-options {
+  color-scheme: dark;
+  border-color: #454545;
+  border-radius: 4px;
+  background: #252526;
+  color: #d4d4d4;
+}
+.code-language-options .studio-select-option:hover:not(:disabled),
+.code-language-options .studio-select-option.is-active:not(:disabled) { background: #37373d; color: #fff; }
+.code-language-options .studio-select-option[aria-selected="true"] { background: #37373d; color: #fff; }
+.code-language-options .studio-select-option { color: inherit; }
+
+/* VS Code inspired palette for Highlight.js / Lowlight token classes. */
+.code-window .hljs-comment,
+.code-window .hljs-quote { color: #6a9955; font-style: italic; }
+.code-window .hljs-keyword,
+.code-window .hljs-selector-tag,
+.code-window .hljs-literal { color: #569cd6; }
+.code-window .hljs-string,
+.code-window .hljs-regexp,
+.code-window .hljs-template-tag { color: #ce9178; }
+.code-window .hljs-number,
+.code-window .hljs-symbol,
+.code-window .hljs-bullet { color: #b5cea8; }
+.code-window .hljs-type,
+.code-window .hljs-built_in,
+.code-window .hljs-title.class_ { color: #4ec9b0; }
+.code-window .hljs-title,
+.code-window .hljs-title.function_ { color: #dcdcaa; }
+.code-window .hljs-variable,
+.code-window .hljs-attr,
+.code-window .hljs-property,
+.code-window .hljs-params,
+.code-window .hljs-template-variable { color: #9cdcfe; }
+.code-window .hljs-variable.language_ { color: #569cd6; }
+.code-window .hljs-meta,
+.code-window .hljs-doctag { color: #c586c0; }
+.code-window .hljs-meta .hljs-string { color: #ce9178; }
+.code-window .hljs-name,
+.code-window .hljs-tag { color: #569cd6; }
+.code-window .hljs-attribute,
+.code-window .hljs-selector-id,
+.code-window .hljs-selector-class { color: #d7ba7d; }
+.code-window .hljs-operator,
+.code-window .hljs-punctuation { color: #d4d4d4; }
+.code-window .hljs-section { color: #dcdcaa; font-weight: 600; }
+.code-window .hljs-addition { color: #b5cea8; background: #244032; }
+.code-window .hljs-deletion { color: #f48771; background: #4b2727; }
+.code-window .hljs-emphasis { font-style: italic; }
+.code-window .hljs-strong { font-weight: 700; }

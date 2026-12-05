@@ -115,6 +115,7 @@ const navThreads = flatLeaders(chapterRail);
 mountShelf($(".shelf-viewport"));
 
 const world = $("#world");
+world.addEventListener('bookgeometrychange', () => ribbon?.refresh());
 const sections = [$("#atlas"), ...document.querySelectorAll(".chapter")];
 const modeButton = $("#mode");
 const updateModeSwitch = mountModeSwitch(modeButton);

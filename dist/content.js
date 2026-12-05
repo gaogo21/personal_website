@@ -33,6 +33,7 @@ if (typeof window !== "undefined") {
   });
   document.addEventListener("visibilitychange", checkEdition);
   document.addEventListener("close", checkEdition, true);
+  setInterval(checkEdition, 12000);
   if ("BroadcastChannel" in window) {
     const updates = new BroadcastChannel("fieldnotes-publication");
     updates.onmessage = checkEdition;

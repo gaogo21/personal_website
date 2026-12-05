@@ -12,9 +12,10 @@ import { stat, realpath } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import {githubProject, findBooks} from "./lookups.js";
+import {githubProject} from "./lookups.js";
 import {ocrSettings, recognize} from "./ocr.js";
 import { openStore, Problem } from "./store.js";
+import { createImageGeneration } from "./image-generation.js";
 
 const root = realpathSync(fileURLToPath(new URL("../dist/", import.meta.url)));
 const directory = resolve(
@@ -24,6 +25,7 @@ const directory = resolve(
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const store = openStore(resolve(directory, "content.sqlite"));
 const { db } = store;
+const imageGeneration = createImageGeneration(store, directory);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const derive = promisify(scrypt);
 const bad = (status, message) => {
@@ -220,8 +222,10 @@ async function handle(req, res) {
     if (!token) bad(401, "请先登录管理员后台。");
     if (get && path === "/api/admin/github")
       return reply(res, 200, await githubProject(url.searchParams.get("url")));
-    if (get && path === "/api/admin/books")
-      return reply(res, 200, await findBooks(url.searchParams.get("q"), url.searchParams.get("work")));
+    if (get && path === "/api/admin/image-generation/settings")
+      return reply(res, 200, imageGeneration.getConfig());
+    if (get && path === "/api/admin/image-generation/jobs")
+      return reply(res, 200, { jobs: imageGeneration.listJobs() });
     if (path === "/api/admin/ocr") {
       if (get) return reply(res, 200, ocrSettings());
       if (req.method === "POST") return reply(res, 200, await recognize(await read(req, 12 * 1024 * 1024), directory, db));
@@ -235,6 +239,15 @@ async function handle(req, res) {
         store.article(path.slice("/api/admin/articles/".length)),
       );
     if (req.method === "POST") {
+      if (path === "/api/admin/image-generation/settings")
+        return reply(res, 200, imageGeneration.saveConfig(await json(req)));
+      if (path === "/api/admin/image-generation/models")
+        return reply(res, 200, await imageGeneration.models(await json(req)));
+      if (path === "/api/admin/image-generation/jobs")
+        return reply(res, 202, { job: imageGeneration.enqueue(await json(req)) });
+      const jobAction = /^\/api\/admin\/image-generation\/jobs\/([\da-f-]{36})$/.exec(path);
+      if (jobAction)
+        return reply(res, 200, { job: imageGeneration.changeJob(jobAction[1], (await json(req)).action) });
       if (path === "/api/admin/logout") {
         db.prepare("DELETE FROM sessions WHERE token=?").run(token);
         res.setHeader(
@@ -310,3 +323,10 @@ server.listen(Number(process.env.PORT || 5186), "127.0.0.1", () =>
     "Fieldnotes http://127.0.0.1:" + server.address().port + "/admin/",
   ),
 );
+imageGeneration.start();
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
+  imageGeneration.stop();
+  server.close();
+  server.closeIdleConnections();
+  setTimeout(() => process.exit(0), 1500).unref();
+});

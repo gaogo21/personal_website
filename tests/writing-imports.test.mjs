@@ -1,58 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
-import { findBooks, githubProject, repositoryName } from "../server/lookups.js";
+import { githubProject, repositoryName } from "../server/lookups.js";
 import { openStore } from "../server/store.js";
 import { recognize, ocrSettings } from "../server/ocr.js";
-
-test("book import distinguishes works, editions, missing covers and ISBNs", async (t) => {
-  const urls = [];
-  const catalog = [
-    {
-      docs: [
-        {
-          title: "三体",
-          key: "/works/OL123W",
-          author_name: ["刘慈欣"],
-          cover_i: 42,
-        },
-        { title: "无封面" },
-      ],
-    },
-    {
-      entries: [
-        { title: "三体", publishers: ["测试出版社"], covers: [-1, 67] },
-        { title: "缺图" },
-      ],
-    },
-    {
-      "ISBN:9780441172719": {
-        title: "Dune",
-        authors: [{ name: "Frank Herbert" }],
-        cover: { large: "https://covers.openlibrary.org/b/id/1-L.jpg" },
-      },
-    },
-    {},
-  ];
-  t.mock.method(globalThis, "fetch", async (url) => {
-    urls.push(new URL(url));
-    return Response.json(catalog.shift());
-  });
-  const works = await findBooks("三体");
-  assert.equal(urls[0].searchParams.get("title"), "三体");
-  assert.equal(works[0].author, "刘慈欣");
-  assert.equal(works[1].image, "");
-  const editions = await findBooks("", works[0].key);
-  assert.equal(editions.length, 1);
-  assert.equal(
-    editions[0].image,
-    "https://covers.openlibrary.org/b/id/67-L.jpg?default=false",
-  );
-  const [book] = await findBooks("978-0-441-17271-9");
-  assert.match(book.image, /isbn\/9780441172719-L/);
-  assert.deepEqual(await findBooks("0000000000"), []);
-  await assert.rejects(findBooks("", "/wrong"), { status: 400 });
-});
 
 test("repository import handles metadata, rate limiting and unavailable repositories", async (t) => {
   const responses = [

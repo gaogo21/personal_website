@@ -2,6 +2,7 @@ import { chapters, chapterById } from '/chapters.js';
 import { escapeHtml as esc, renderDocument } from '/prose.js';
 import { linkedArticleId } from '/article-links.js';
 import { readingHref, resolveReading } from '/reading-state.js';
+import { mountArticleToc } from './article-toc.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#reading-main'), content = $('#reading-content');
@@ -21,27 +22,72 @@ themeButton.addEventListener('click', () => {
 });
 updateThemeButton();
 
-function closeNavigation() {
-  $('.reading-layout').classList.remove('navigation-open');
-  $('#directory-toggle').setAttribute('aria-expanded', 'false');
-  main.inert = false;
+const navigation = $('#reading-navigation');
+const layout = $('.reading-layout');
+const mobileNavigation = matchMedia('(max-width: 760px)');
+const articleToc = mountArticleToc({ layout, main, content, mobile: mobileNavigation, closeNavigation });
+const panelNames = ['topics', 'directory'];
+const panelLabels = { topics: '全部主题', directory: '内容目录' };
+const panelElements = { topics: $('#reading-topics'), directory: $('#reading-directory') };
+const collapsedPanels = Object.fromEntries(panelNames.map(name => [name, document.documentElement.dataset[name] === 'collapsed']));
+const mobilePanels = new Set();
+let lastPanel = 'topics';
+function updateNavigation() {
+  const focusedPanel = panelNames.find(name => panelElements[name].contains(document.activeElement));
+  let anyExpanded = false;
+  for (const name of panelNames) {
+    const expanded = mobileNavigation.matches ? mobilePanels.has(name) : !collapsedPanels[name];
+    const label = (expanded ? '收起' : '展开') + panelLabels[name];
+    anyExpanded ||= expanded;
+    document.documentElement.dataset[name] = expanded ? 'expanded' : 'collapsed';
+    panelElements[name].hidden = !expanded;
+    panelElements[name].inert = !expanded;
+    document.querySelectorAll(`[data-panel-toggle="${name}"]`).forEach(button => {
+      button.setAttribute('aria-expanded', String(expanded));
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    });
+    $(`#${name}-restore`).hidden = !mobileNavigation.matches && expanded;
+  }
+  layout.classList.toggle('navigation-open', mobileNavigation.matches && anyExpanded);
+  navigation.inert = !anyExpanded;
+  main.inert = mobileNavigation.matches && anyExpanded;
+  $('#article-toc').inert = $('#article-toc').hidden || (mobileNavigation.matches && anyExpanded);
+  if (focusedPanel && panelElements[focusedPanel].hidden) $(`#${focusedPanel}-restore`).focus({ preventScroll: true });
 }
-$('#directory-toggle').addEventListener('click', () => {
-  const open = $('.reading-layout').classList.toggle('navigation-open');
-  $('#directory-toggle').setAttribute('aria-expanded', String(open));
-  main.inert = open;
-  if (open) $('#reading-topics a[aria-current]')?.focus();
+function closeNavigation() {
+  mobilePanels.clear();
+  updateNavigation();
+}
+document.querySelectorAll('[data-panel-toggle]').forEach(button => {
+  button.addEventListener('click', () => {
+    const name = button.dataset.panelToggle;
+    lastPanel = name;
+    if (mobileNavigation.matches) {
+      if (mobilePanels.has(name)) mobilePanels.delete(name);
+      else mobilePanels.add(name);
+    } else {
+      collapsedPanels[name] = !collapsedPanels[name];
+      try { localStorage.setItem('fieldnotes-reading-' + name, collapsedPanels[name] ? 'collapsed' : 'expanded'); } catch { /* Each panel also works without storage. */ }
+    }
+    updateNavigation();
+    if (button.classList.contains('panel-restore') && !mobileNavigation.matches && !panelElements[name].hidden) {
+      $(`#${name}-toggle`).focus({ preventScroll: true });
+    }
+    if (name === 'directory' && !panelElements.directory.hidden) revealCurrentArticle();
+  });
 });
-matchMedia('(max-width: 760px)').addEventListener('change', closeNavigation);
+mobileNavigation.addEventListener('change', closeNavigation);
+updateNavigation();
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && $('.reading-layout').classList.contains('navigation-open')) {
     closeNavigation();
-    $('#directory-toggle').focus();
+    $(`#${lastPanel}-restore`).focus();
   }
 });
 
 function renderTopics() {
-  $('#reading-topics').innerHTML = '<p class="column-label">全部主题</p>' + chapters.map(ch =>
+  $('#topic-links').innerHTML = chapters.map(ch =>
     `<a class="topic-link" href="${readingHref({ chapter: ch.id })}" ${selection.chapter === ch.id ? 'aria-current="true"' : ''}>${esc(ch.title)}<span class="topic-en" lang="en">${esc(ch.en)}</span></a>`).join('');
 }
 
@@ -137,21 +183,27 @@ function render({ focus = false, scroll = 0 } = {}) {
   renderTopics();
   renderDirectory();
   renderContent();
+  articleToc.render(selection.article);
   content.setAttribute('aria-busy', 'false');
   main.scrollTop = scroll;
   if (location.hash) {
     try { document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: 'start' }); } catch { /* Invalid fragments do not prevent reading. */ }
   }
-  const active = $('#directory-tree a[aria-current="page"]');
-  if (active) {
-    const container = $('.reading-directory'), rect = active.getBoundingClientRect(), bounds = container.getBoundingClientRect();
-    if (rect.bottom > bounds.bottom || rect.top < bounds.top) container.scrollTop += rect.top - bounds.top - 110;
-  }
+  revealCurrentArticle();
+  articleToc.schedule();
   if (focus) {
     const heading = $('#entry-title');
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   }
+}
+
+function revealCurrentArticle() {
+  const active = $('#directory-tree a[aria-current="page"]');
+  if (!active || panelElements.directory.hidden) return;
+  const container = panelElements.directory, rect = active.getBoundingClientRect(), bounds = container.getBoundingClientRect();
+  const top = bounds.top + container.querySelector('.directory-header').offsetHeight + 8;
+  if (rect.bottom > bounds.bottom || rect.top < top) container.scrollTop += rect.top - top;
 }
 
 document.addEventListener('click', event => {
@@ -163,8 +215,11 @@ document.addEventListener('click', event => {
   event.preventDefault();
   // Let heading fragments in the current article scroll without resetting its state.
   if (url.search === location.search && url.hash) {
-    history.pushState({ scroll: main.scrollTop }, '', url);
+    history.replaceState({ scroll: main.scrollTop }, '', location.href);
+    history.pushState({ scroll: 0 }, '', url);
     try { document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView({ block: 'start' }); } catch { /* Ignore malformed fragments. */ }
+    history.replaceState({ scroll: main.scrollTop }, '', url);
+    articleToc.schedule();
     return;
   }
   history.replaceState({ scroll: main.scrollTop }, '', location.href);

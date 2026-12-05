@@ -3,6 +3,32 @@ import { projectedBookPose } from "./ribbon-books.js";
 import { attachShelfRail } from "./bookshelf-rail.js";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const fittedImages = new WeakSet();
+
+// Fit the solid to the displayed cover, preserving every edge of the artwork.
+export function fitBookModels(root, signal) {
+  for (const model of root.querySelectorAll('.book-model')) {
+    const image = model.querySelector('.jacket-front img');
+    if (!image || fittedImages.has(image)) continue;
+    fittedImages.add(image);
+    const fit = () => {
+      if (!image.naturalWidth || !image.naturalHeight) return;
+      const ratio = image.naturalWidth / image.naturalHeight;
+      const owner = model.closest('.shelf-book, .book-preview, .book-flight') || model;
+      owner.style.setProperty('--cover-ratio', String(ratio));
+      const rail = owner.closest('.shelf-viewport');
+      if (rail) {
+        // Reserve enough space at either end and when a wide cover turns forward.
+        const widest = Math.max(2 / 3, ...[...rail.querySelectorAll('.shelf-book')]
+          .map(book => Number(book.style.getPropertyValue('--cover-ratio')) || 2 / 3));
+        rail.style.setProperty('--cover-ratio', String(widest));
+      }
+      owner.dispatchEvent(new CustomEvent('bookgeometrychange', { bubbles: true }));
+    };
+    image.addEventListener('load', fit, { signal });
+    if (image.complete) fit();
+  }
+}
 // All the shelf and flight faces come from the same jacket, including the cropped spine.
 export function bookModel(book, small = false) {
   const image = (face) =>
@@ -28,6 +54,7 @@ export function shelfMarkup(library) {
 }
 
 export function mountShelf(rail, signal) {
+  fitBookModels(rail, signal);
   const books = [...rail.querySelectorAll(".shelf-book")];
   attachShelfRail(rail, rail, {
     signal,
@@ -166,6 +193,7 @@ export function makeBookReader(locateBook) {
     flight = dialog.querySelector(".book-flight");
     spread = dialog.querySelector(".book-spread");
     solid = flight.querySelector(".book-model");
+    fitBookModels(dialog);
     const cover = flight.querySelector(".jacket-front img");
     applyJacketPalette(dialog, trigger?.querySelector("img"));
     if (cover.complete) applyJacketPalette(dialog, cover);

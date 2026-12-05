@@ -70,12 +70,8 @@ export function mountRibbonBooks(stage, rail, repaint) {
   });
   let box,
     height,
-    width,
     depth,
     step,
-    start,
-    slotStride,
-    openStride,
     restMax,
     openMax;
   let anchors = [];
@@ -85,21 +81,24 @@ export function mountRibbonBooks(stage, rail, repaint) {
   function measure() {
     const r = rail.getBoundingClientRect(),
       slot = slots[0],
-      model = slot.querySelector(".book-model");
+      model = slot?.querySelector(".book-model");
+    if (!model) { box = null; return; }
     box = { x: r.left, y: r.top + scrollY, w: r.width, h: r.height };
-    width = model.offsetWidth;
     height = slot.offsetHeight;
     depth = model.querySelector(".jacket-spine").offsetWidth;
     step = height / slices;
-    start = slot.offsetLeft + slot.offsetWidth / 2;
-    slotStride = slots[1].offsetLeft - slot.offsetLeft;
-    openStride = width + Math.max(14, slotStride - slot.offsetWidth);
+    const gap = Math.max(14, parseFloat(getComputedStyle(rail.querySelector('.shelf-row')).columnGap) || 0);
+    let openLeft = 16;
+    books.forEach((book, i) => {
+      const source = slots[i];
+      book.width = parseFloat(getComputedStyle(source.querySelector('.book-model')).width);
+      book.restCenter = source.offsetLeft + source.offsetWidth / 2;
+      book.openCenter = openLeft + book.width / 2;
+      openLeft += book.width + gap;
+      book.print.style.setProperty('--jacket-width', book.width + 'px');
+    });
     restMax = Math.max(0, rail.scrollWidth - rail.clientWidth);
-    openMax = Math.max(
-      0,
-      books.length * openStride - (openStride - width) + 2 * 16 - box.w,
-    );
-    area.style.setProperty("--jacket-width", width + "px");
+    openMax = Math.max(0, openLeft - gap + 16 - box.w);
     area.style.setProperty("--jacket-height", height + "px");
     area.style.setProperty("--lens", innerHeight * 0.89 + "px");
     for (const book of books) {
@@ -116,7 +115,7 @@ export function mountRibbonBooks(stage, rail, repaint) {
     if (!openMax) return;
     rail.scrollLeft =
       restMax *
-      clamp01((16 + width / 2 + index * openStride - box.w / 2) / openMax);
+      clamp01((books[index].openCenter - box.w / 2) / openMax);
     repaint();
   }
   const stop = attachShelfRail(area, rail, {
@@ -167,18 +166,14 @@ export function mountRibbonBooks(stage, rail, repaint) {
     area.style.clipPath = polygon(edges.ring);
     range = lerp(restMax, openMax, mix);
     const scroll = restMax ? (rail.scrollLeft / restMax) * range : 0;
-    const stride = lerp(slotStride, openStride, mix);
-    const first = box.x + lerp(start, width / 2 + 16, mix) - scroll;
     const angle = (yaw * Math.PI) / 180;
-    const half =
-      (width * Math.cos(angle) + depth * (1 - mix) * Math.sin(angle)) * 0.5;
     // The camera's curved row is shared by all books along a shelf, so compute
     // the row matrices once. A local X translation then places each jacket.
     const poses = Array.from({ length: slices }, (_, j) =>
       camera.pose({
         x: camera.cx,
         y: box.top + (j + 0.5) * step,
-        w: width,
+        w: 0,
         h: step,
         pivot: 0.5,
         stand: 0,
@@ -187,8 +182,10 @@ export function mountRibbonBooks(stage, rail, repaint) {
     );
     const middle = rows[slices / 2];
     const fullBooks = [];
-    for (const [i, book] of books.entries()) {
-      const x = first + i * stride,
+    for (const book of books) {
+      const width = book.width;
+      const half = (width * Math.cos(angle) + depth * (1 - mix) * Math.sin(angle)) * 0.5;
+      const x = box.x + lerp(book.restCenter, book.openCenter, mix) - scroll,
         left = Math.max(x - half, box.x),
         right = Math.min(x + half, box.x + box.w);
       const visible = right - left > 1;
@@ -203,7 +200,7 @@ export function mountRibbonBooks(stage, rail, repaint) {
         pitch: (Math.atan2(middle.dz, middle.dy) * 180) / Math.PI,
         yaw: yaw + (Math.asin(camera.yawSin) * 180) / Math.PI,
       });
-      const delta = " translateX(" + (x - camera.cx).toFixed(3) + "px)";
+      const delta = " translateX(" + (x - camera.cx - width / 2).toFixed(3) + "px)";
       book.strips.forEach((strip, j) => {
         strip.style.transform = poses[j] + delta;
       });

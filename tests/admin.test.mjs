@@ -224,7 +224,8 @@ test("admin login, same-origin writes, cover upload, public media and logout", a
       body: JSON.stringify(data),
     });
   assert.equal((await fetch(origin + "/api/admin/catalog")).status, 401);
-  for (const route of ["admin/books?q=Dune", "admin/github", "admin/ocr"])
+  assert.equal((await post("admin/image-generation/jobs", { book: { title: "书名" } })).status, 401);
+  for (const route of ["admin/image-generation/settings", "admin/image-generation/jobs", "admin/github", "admin/ocr"])
     assert.equal((await fetch(origin + "/api/" + route)).status, 401);
   const password = randomUUID();
   const credentials = { username: "站长.notes", password };
@@ -239,6 +240,8 @@ test("admin login, same-origin writes, cover upload, public media and logout", a
   const setup = await post("setup", { ...credentials, username: "  " + credentials.username + "  " });
   assert.equal(setup.status, 200);
   cookie = setup.headers.get("set-cookie").split(";")[0];
+  assert.equal((await post("admin/image-generation/jobs", { book: { title: "" } })).status, 400);
+  assert.equal((await post("admin/image-generation/jobs", { book: { title: "书名" } }, "http://unrelated.invalid")).status, 403);
   assert.equal((await post("setup", credentials)).status, 409);
   const persisted = openStore(join(dir, "content.sqlite"));
   try {
