@@ -3,6 +3,7 @@ import { escapeHtml as esc, renderDocument } from '/prose.js';
 import { linkedArticleId } from '/article-links.js';
 import { readingHref, resolveReading } from '/reading-state.js';
 import { mountArticleToc } from './article-toc.js';
+import { enhanceCodeBlocks } from '../code-blocks.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#reading-main'), content = $('#reading-content');
@@ -183,6 +184,7 @@ function render({ focus = false, scroll = 0 } = {}) {
   renderTopics();
   renderDirectory();
   renderContent();
+  enhanceCodeBlocks(content);
   articleToc.render(selection.article);
   content.setAttribute('aria-busy', 'false');
   main.scrollTop = scroll;

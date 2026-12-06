@@ -1,6 +1,7 @@
 import { articleContents } from "../article-reader.js";
 import { articleReferences, linkedArticleId } from "../article-links.js";
 import { chapterById } from "../chapters.js";
+import { enhanceCodeBlocks } from '../code-blocks.js';
 
 // Preserve existing image and video elements as the surrounding text changes.
 function patchChildren(parent, incoming) {
@@ -14,6 +15,11 @@ function patchChildren(parent, incoming) {
     } else if (current.nodeType === Node.TEXT_NODE) {
       if (current.textContent !== next.textContent) current.textContent = next.textContent;
     } else if (current.nodeType === Node.ELEMENT_NODE) {
+      if (current.matches('.reading-code')) {
+        if (current.dataset.language !== next.dataset.language || current.querySelector('pre code')?.textContent !== next.querySelector('pre code')?.textContent)
+          current.replaceWith(next.cloneNode(true));
+        continue;
+      }
       for (const attr of [...current.attributes])
         if (!next.hasAttribute(attr.name)) current.removeAttribute(attr.name);
       for (const attr of next.attributes)
@@ -71,6 +77,7 @@ export function mountLivePreview({ root, button, editor, getArticle, getCatalog,
     next.innerHTML = articleContents(entry, chapterById.get(parent.chapter), index, mediaUrl);
     const scroll = frame.contentWindow.scrollY;
     patchChildren(content, next);
+    enhanceCodeBlocks(content);
     const cover = doc.querySelector(".preview-cover img");
     const src = value.image || parent.image;
     if (cover.getAttribute("src") !== src) cover.setAttribute("src", src);
@@ -115,7 +122,7 @@ export function mountLivePreview({ root, button, editor, getArticle, getCatalog,
       render();
     };
     frame.srcdoc = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <base href="/"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/article-tables.css"><style>
+      <base href="/"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/article-tables.css"><link rel="stylesheet" href="/admin/editor/code-block.css"><style>
       html,body{background:#f1f0e7;color:#23251e;--line:#262d2238}
       body{padding-bottom:40px}.reader-copy{padding:24px;min-width:0}
       .preview-cover{margin-bottom:20px}.preview-cover img{display:block;width:100%;max-height:180px;object-fit:contain}

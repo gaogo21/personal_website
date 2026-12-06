@@ -349,7 +349,7 @@ async function checkArticlePreviewAndLinks(context, origin) {
     const sourceTables = await tableMetrics(page.locator(".tiptap table"));
     const previewTables = await tableMetrics(frame.locator("table"));
     for (let i = 0; i < rows.length; i++) {
-      assert.ok(Math.abs(sourceTables[i].width - previewTables[i].width) < 2);
+      assert.ok(Math.abs(sourceTables[i].width - previewTables[i].width) < 2, JSON.stringify({ table: i, editor: sourceTables[i].width, preview: previewTables[i].width }));
       for (let j = 0; j < sourceTables[i].cells.length; j++) {
         assert.ok(Math.abs(sourceTables[i].cells[j].height - previewTables[i].cells[j].height) < 1);
         assert.equal(previewTables[i].cells[j].margin, "0px");
@@ -383,6 +383,53 @@ async function checkArticlePreviewAndLinks(context, origin) {
   }
 }
 
+async function checkReadingCode(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 850 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const source = '// 注释\nprotected string Name(int count) {\n    return "<script>safe</script>" + count;\n}\n';
+  try {
+    await page.route('**/code-reader-fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><link rel="stylesheet" href="/admin/editor/editor.css"><link rel="stylesheet" href="/read/reading.css"><link rel="stylesheet" href="/admin/editor/code-block.css"></head><body><div id="edit"></div><div class="article-prose" id="read"></div></body></html>' }));
+    await page.goto(origin + '/code-reader-fixture');
+    await page.evaluate(async source => {
+      const { createBodyEditor } = await import('/admin/editor/editor.bundle.js');
+      const { renderDocument } = await import('/prose.js');
+      const { enhanceCodeBlocks } = await import('/code-blocks.js');
+      const doc = { type: 'doc', content: ['csharp', 'javascript', 'plaintext'].map(language => ({ type: 'codeBlock', attrs: { language }, content: [{ type: 'text', text: source }] })) };
+      window.testCodeEditor = createBodyEditor(document.querySelector('#edit'), { content: doc });
+      const root = document.querySelector('#read');
+      root.innerHTML = renderDocument(doc);
+      enhanceCodeBlocks(root);
+      enhanceCodeBlocks(root); // Re-rendering must not duplicate the copy handler.
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+      document.addEventListener('copy', () => { window.copiedCode = document.activeElement.value; window.copyEvents = (window.copyEvents || 0) + 1; });
+    }, source);
+    const inspect = selector => page.locator(selector).evaluateAll(blocks => blocks.map(block => ({
+      text: block.querySelector('pre code').textContent,
+      lines: block.querySelector('.code-lines').textContent,
+      tokens: [...block.querySelectorAll('pre code span')].map(span => [span.className, span.textContent, getComputedStyle(span).color]),
+      frame: [getComputedStyle(block).backgroundColor, getComputedStyle(block).borderRadius],
+      font: [getComputedStyle(block.querySelector('code')).fontSize, getComputedStyle(block.querySelector('code')).lineHeight],
+    })));
+    assert.deepEqual(await inspect('#read .code-window'), await inspect('#edit .code-window'));
+    assert.ok(await page.locator('#read .hljs-keyword').count());
+    assert.equal(await page.locator('#read .code-language-select, #read .code-language').count(), 0);
+    await page.locator('#read .code-copy').first().click();
+    await page.waitForFunction(() => document.querySelector('#read .code-copy-feedback').textContent === '已复制');
+    assert.equal(await page.evaluate(() => window.copiedCode), source);
+    assert.equal(await page.evaluate(() => window.copyEvents), 1);
+    for (const theme of ['light', 'dark']) {
+      await page.locator('html').evaluate((html, theme) => html.dataset.theme = theme, theme);
+      assert.deepEqual(await inspect('#read .code-window'), await inspect('#edit .code-window'));
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+    await page.evaluate(() => window.testCodeEditor.destroy());
+    assert.deepEqual(errors, []);
+    console.log('Reading/editor code token colors, frame, line numbers, dark/light themes, mobile layout and IP HTTP copy fallback passed.');
+  } finally { await page.close(); }
+}
+
 (async () => {
   const live = process.env.FIELDNOTES_BROWSER_LIVE === "1",
     mod = process.platform === "darwin" ? "Meta" : "Control";
@@ -405,6 +452,7 @@ async function checkArticlePreviewAndLinks(context, origin) {
       ),
       origin = url.origin;
     browser = await chromium.launch({ channel: "chrome" });
+    await checkReadingCode(browser, origin);
     await checkTrainingOrbit(browser, origin);
     await checkBookProportions(browser, origin);
     const ctx = await browser.newContext({

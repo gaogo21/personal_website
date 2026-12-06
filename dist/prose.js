@@ -67,16 +67,15 @@ export function renderDocument(node, options = {}) {
       return "<br>";
     case "horizontalRule":
       return "<hr>";
-    case "codeBlock":
-      return (
-        "<pre" +
-        align +
-        '><code class="language-' +
-        escapeHtml(a.language) +
-        '">' +
-        parts +
-        "</code></pre>"
-      );
+    case "codeBlock": {
+      const text = (node.content || []).map(child => child.text || '').join('');
+      const language = escapeHtml(a.language || 'plaintext');
+      const lines = Array.from({ length: text.split('\n').length }, (_, i) => i + 1).join('\n');
+      return `<div class="code-window reading-code" data-language="${language}">
+        <div class="code-header"><span class="code-window-controls" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="code-copy-feedback" role="status" aria-live="polite"></span><button type="button" class="code-copy" aria-label="复制代码" title="复制代码"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div>
+        <div class="code-scroll"><div class="code-lines" aria-hidden="true" data-lines="${text.split('\n').length}">${lines}</div><pre><code class="hljs language-${language}">${escapeHtml(text)}</code></pre></div></div>`;
+    }
     case "orderedList":
       return '<ol start="' + a.start + '">' + parts + "</ol>";
     case "table":

@@ -5,6 +5,7 @@ import {
 } from "./catalog-import.js";
 import { generationFields, bindGenerationForm, createGenerationTasks } from "./image-generation.js";
 import { randomUUID } from './uuid.js';
+import { enhanceCodeBlocks } from '../code-blocks.js';
 import { draftsFor, draftSession } from "./local-drafts.js";
 import { writingImages } from "./writing-images.js";
 import { icon } from "./icons.js";
@@ -789,6 +790,7 @@ function previewArticle(articleId) {
     back.hidden = value === original;
     const cover = value.image || parent.image;
     frame.onload = () => {
+      enhanceCodeBlocks(frame.contentDocument);
       frame.contentDocument.addEventListener("keydown", event => {
         if (event.key === "Escape") dlg.close();
       });
@@ -806,7 +808,7 @@ function previewArticle(articleId) {
         }
       });
     };
-    frame.srcdoc = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/article-tables.css"><style>
+    frame.srcdoc = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/article-tables.css"><link rel="stylesheet" href="/admin/editor/code-block.css"><style>
       html{background:#f1f0e7}body{background:#f1f0e7;color:#23251e;--line:#262d2238}#reader{--reader-color:${chapter.color};max-width:920px;margin:auto}.reader-art{align-content:start}.reader-copy{min-width:0}body{padding-bottom:28px}
       </style></head><body><main id="reader"><div id="reader-content"><div class="reader-art"><img src="${esc(cover)}" alt=""></div><article class="reader-copy">${articleContents(entry, chapter, index, images.previewUrl)}</article></div></main></body></html>`;
   }

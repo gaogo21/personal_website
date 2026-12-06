@@ -1,5 +1,5 @@
 /* The node view and Lowlight decorations share one code frame in every editor. */
-.tiptap .code-window {
+:is(.tiptap, .article-prose) .code-window {
   --code-background: #1e1e1e;
   --code-line: #343434;
   margin: 22px 0;
@@ -47,9 +47,9 @@
   scrollbar-color: #555 transparent;
   overscroll-behavior-x: contain;
 }
-.tiptap .code-window pre,
-.tiptap .code-window pre > code,
-.tiptap .code-window .code-lines {
+:is(.tiptap, .article-prose) .code-window pre,
+:is(.tiptap, .article-prose) .code-window pre > code,
+:is(.tiptap, .article-prose) .code-window .code-lines {
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   font-size: 13px;
   font-weight: 400;
@@ -61,7 +61,7 @@
   word-break: normal;
   tab-size: 4;
 }
-.tiptap .code-window pre {
+:is(.tiptap, .article-prose) .code-window pre {
   min-width: 0;
   margin: 0;
   padding: 14px 18px 14px 12px;
@@ -72,7 +72,7 @@
   color: inherit;
   text-align: left;
 }
-.tiptap .code-window pre > code {
+:is(.tiptap, .article-prose) .code-window pre > code {
   display: block;
   min-height: 22px;
   padding: 0;
@@ -83,7 +83,7 @@
   caret-color: #fff;
   text-align: left;
 }
-.tiptap .code-window .code-lines {
+:is(.tiptap, .article-prose) .code-window .code-lines {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -172,3 +172,24 @@
 .code-window .hljs-deletion { color: #f48771; background: #4b2727; }
 .code-window .hljs-emphasis { font-style: italic; }
 .code-window .hljs-strong { font-weight: 700; }
+
+/* Reading and preview use the editor's frame and palette, with copy in place of language selection. */
+.reading-code .code-header { position: relative; }
+.reading-code .code-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 29px;
+  height: 27px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #bdbdbd;
+  cursor: pointer;
+}
+.reading-code .code-copy:hover { background: #37373d; color: #fff; }
+.reading-code .code-copy:focus-visible { outline: 1px solid #75beff; outline-offset: 1px; }
+.reading-code .code-copy-feedback { position: absolute; right: 54px; font: 12px/1.4 system-ui, sans-serif; color: #9cdcfe; }
