@@ -1,4 +1,5 @@
 import { createSelectMenu } from "../select-menu.js";
+import { randomUUID as browserUUID } from '../uuid.js';
 
 /*!
 @floating-ui/core@1.8.0
@@ -11975,8 +11976,8 @@ function gp(e, { newHeadingIds: t = !1, schemaVersion: n = 2 } = {}) {
 					3,
 					4
 				].includes(u.level) || Y("正文仅支持一级至四级标题。"), u.id != null && !pp(u.id) && Y("标题锚点格式不正确。");
-				let e = t || u.id == null ? crypto.randomUUID() : u.id.toLowerCase();
-				i.has(e) && (e = crypto.randomUUID()), i.add(e), l.attrs = {
+				let e = t || u.id == null ? browserUUID() : u.id.toLowerCase();
+				i.has(e) && (e = browserUUID()), i.add(e), l.attrs = {
 					level: u.level,
 					id: e
 				}, d = sp;
@@ -22349,7 +22350,7 @@ function yS(e) {
 	return e.doc.descendants((e, r) => {
 		if (e.type.name === "heading") {
 			let i = e.attrs.id;
-			(!i || !ip.test(i) || n.has(i.toLowerCase())) && (i = crypto.randomUUID()), i = i.toLowerCase(), n.add(i), i !== e.attrs.id && t.setNodeMarkup(r, void 0, {
+			(!i || !ip.test(i) || n.has(i.toLowerCase())) && (i = browserUUID()), i = i.toLowerCase(), n.add(i), i !== e.attrs.id && t.setNodeMarkup(r, void 0, {
 				...e.attrs,
 				id: i
 			});

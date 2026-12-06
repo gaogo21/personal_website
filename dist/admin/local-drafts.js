@@ -1,3 +1,5 @@
+import { randomUUID } from './uuid.js';
+
 // One record per editing session. Concurrent tabs keep independent recovery copies.
 let database;
 function open() {
@@ -48,7 +50,7 @@ async function mutate(operation) {
   });
 }
 export function draftSession(path, version, recovered) {
-  const id = crypto.randomUUID();
+  const id = randomUUID();
   let previous = recovered;
   function removePrevious(store, copy) {
     if (!copy) return;

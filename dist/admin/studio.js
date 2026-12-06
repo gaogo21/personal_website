@@ -4,6 +4,7 @@ import {
   previewBook,
 } from "./catalog-import.js";
 import { generationFields, bindGenerationForm, createGenerationTasks } from "./image-generation.js";
+import { randomUUID } from './uuid.js';
 import { draftsFor, draftSession } from "./local-drafts.js";
 import { writingImages } from "./writing-images.js";
 import { icon } from "./icons.js";
@@ -589,7 +590,7 @@ function groupSheet(edit) {
     book = section === "reading",
     topic = unit === "主题";
   let cover, generation;
-  const requestId = crypto.randomUUID();
+  const requestId = randomUUID();
   sheet(
     (edit ? "编辑" : "新增") + unit,
     `${section === "works" ? workshopFields(g) : ""}<label>${unit}名称 <small>必填</small><input name="title" required maxlength="160" value="${esc(g.title)}" autofocus></label>

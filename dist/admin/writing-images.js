@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { randomUUID } from './uuid.js';
 
 const formats = ["image/png", "image/jpeg", "image/webp"];
 function checkImage(file) {
@@ -78,7 +79,7 @@ export function writingImages({
   }
   function paste(files, caption = "") {
     files.forEach(checkImage);
-    const added = files.map((file) => track(crypto.randomUUID(), file));
+    const added = files.map((file) => track(randomUUID(), file));
     const nodes = added.map((a) =>
       imageNode(a.id, caption || "文章插图", caption),
     );
@@ -110,7 +111,7 @@ export function writingImages({
         const keep = form.elements.keep.checked;
         let asset;
         if (!imageAt && keep) {
-          asset = track(crypto.randomUUID(), file);
+          asset = track(randomUUID(), file);
           blocks.unshift(imageNode(asset.id, "笔记原图"));
         }
         if (!getEditor()?.insertBlocks(blocks, imageAt, keep))

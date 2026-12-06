@@ -117,15 +117,15 @@ async function checkReadingNavigation(browser, origin) {
     assert.equal(await page.locator('#entry-title').innerText(), '一个按钮怎样说明自己');
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
-    await page.getByRole('button', { name: '目录', exact: true }).click();
+    await page.locator('#topics-restore').click();
     assert.equal(await page.locator('#reading-main').getAttribute('inert'), '');
     await page.locator('#reading-topics').getByRole('link', { name: /健身记录/ }).click();
     assert.equal(await page.locator('#entry-title').innerText(), '健身记录');
-    assert.equal(await page.getByRole('button', { name: '目录', exact: true }).getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#topics-restore').getAttribute('aria-expanded'), 'false');
     assert.equal(await page.locator('#reading-main').getAttribute('inert'), null);
-    await page.getByRole('button', { name: '目录', exact: true }).click();
+    await page.locator('#topics-restore').click();
     await page.keyboard.press('Escape');
-    assert.equal(await page.getByRole('button', { name: '目录', exact: true }).getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#topics-restore').getAttribute('aria-expanded'), 'false');
     await page.goto(origin + '/read/?article=unpublished-reading-test');
     await page.getByRole('heading', { name: '内容暂不可访问' }).waitFor();
     assert.match(await page.locator('#reading-content').innerText(), /尚未发布或已撤回/);
@@ -417,7 +417,10 @@ async function checkArticlePreviewAndLinks(context, origin) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("dialog", (d) => d.accept());
+    // Match public IP HTTP: getRandomValues exists, randomUUID is unavailable.
+    await ctx.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true }));
     await page.goto(origin + "/admin/#training/topic-running/new");
+    assert.equal(await page.evaluate(() => typeof crypto.randomUUID), 'undefined');
     await page.getByRole("heading", { name: "创建管理员账号" }).waitFor();
     const usernameField = page.getByRole("textbox", { name: "管理员用户名" });
     assert.equal(await usernameField.inputValue(), "");
@@ -849,6 +852,7 @@ async function checkArticlePreviewAndLinks(context, origin) {
       storageState: await ctx.storageState(),
     });
     const mobile = await touch.newPage();
+    await touch.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true }));
     await mobile.goto(origin + "/admin/#training/topic-running/new");
     await mobile.getByRole("button", { name: "插入媒体" }).click();
     await mobile.locator("[data-photo-ocr]").click();
