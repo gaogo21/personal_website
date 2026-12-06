@@ -25,6 +25,12 @@ const directory = resolve(
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const store = openStore(resolve(directory, "content.sqlite"));
 const { db } = store;
+const listenHost = process.env.FIELDNOTES_HOST || "127.0.0.1";
+const publicOrigin = process.env.FIELDNOTES_PUBLIC_ORIGIN
+  ? new URL(process.env.FIELDNOTES_PUBLIC_ORIGIN)
+  : null;
+if (publicOrigin && (!['http:', 'https:'].includes(publicOrigin.protocol) || publicOrigin.username || publicOrigin.password || publicOrigin.pathname !== '/' || publicOrigin.search || publicOrigin.hash))
+  throw new Error('FIELDNOTES_PUBLIC_ORIGIN must be an HTTP(S) origin.');
 const imageGeneration = createImageGeneration(store, directory);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const derive = promisify(scrypt);
@@ -191,8 +197,8 @@ async function handle(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   const host = req.headers.host || "";
-  if (!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(host))
-    bad(403, "仅允许本机访问。");
+  if (!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(host) && host !== publicOrigin?.host)
+    bad(403, "访问地址未获允许。");
   const url = new URL(req.url, "http://" + host);
   const path = url.pathname;
   const get = req.method === "GET";
@@ -318,7 +324,7 @@ const server = http.createServer((req, res) =>
     else res.destroy();
   }),
 );
-server.listen(Number(process.env.PORT || 5186), "127.0.0.1", () =>
+server.listen(Number(process.env.PORT || 5186), listenHost, () =>
   console.log(
     "Fieldnotes http://127.0.0.1:" + server.address().port + "/admin/",
   ),

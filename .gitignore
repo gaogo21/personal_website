@@ -32,6 +32,9 @@ node_modules/
 /tmp/
 /temp/
 *.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # OS and editor temporary files.
 .DS_Store

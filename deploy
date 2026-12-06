@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+target="${DEPLOY_HOST:-103.85.227.193}"
+ssh_opts=(-T -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/personal-website-deploy.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+release="$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 4)"
+echo 'Running local tests...'
+npm test
+echo 'Packaging local working files (including uncommitted code)...'
+python3 - "$tmp/code.tgz" <<'PY'
+import pathlib, subprocess, sys, tarfile
+root=pathlib.Path.cwd()
+names=subprocess.check_output(['git','ls-files','-z','--cached','--others','--exclude-standard']).decode().split('\0')
+blocked={'.git','.fieldnotes','node_modules','.playwright-cli','output','test-results','playwright-report','blob-report','coverage','.nyc_output','.cache','tmp','temp','.idea'}
+def excluded(p):
+    return any(x in blocked for x in p.parts) or any(x.startswith('.env') for x in p.parts) or p.name in {'.DS_Store','Thumbs.db','Desktop.ini'} or p.suffix.lower() in {'.key','.pem','.p12','.pfx','.log','.sqlite','.sqlite3','.db','.swp','.swo'} or any(x in p.name for x in ('.sqlite-', '.sqlite3-', '.db-')) or p.name.startswith('._') or p.name.endswith('~')
+with tarfile.open(sys.argv[1],'w:gz') as tar:
+    for name in sorted(set(filter(None,names))):
+        p=pathlib.Path(name)
+        if excluded(p): continue
+        if p.is_absolute() or '..' in p.parts: raise SystemExit('Unsafe path: '+name)
+        if not p.exists(): continue  # Deleted working files stay deleted on the server.
+        if p.is_symlink() or any(parent.is_symlink() for parent in p.parents if parent!=pathlib.Path('.')): raise SystemExit('Symlinks are not deployable: '+name)
+        if p.is_file(): tar.add(p,arcname=name,recursive=False)
+PY
+digest=$(shasum -a 256 "$tmp/code.tgz" | awk '{print $1}')
+remote="/opt/personal-website/incoming/$release"
+ssh "${ssh_opts[@]}" "$target" 'test -x /opt/personal-website/runtime/bin/node && test -d /opt/personal-website/incoming && systemctl cat personal-website.service >/dev/null'
+scp -q -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes "$tmp/code.tgz" "$target:$remote.tgz"
+scp -q -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes scripts/deploy-remote.sh "$target:$remote.sh"
+ssh "${ssh_opts[@]}" "$target" "bash '$remote.sh' '$release' '$digest'"
+echo "Deployment complete: http://$target:5186"

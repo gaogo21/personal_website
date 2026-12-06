@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
+import { request } from "node:http";
 import { test } from "node:test";
 import { openStore } from "../server/store.js";
 import { renderDocument } from "../dist/prose.js";
@@ -201,7 +202,7 @@ test("training recommendation persists and follows publication order across draf
 test("admin login, same-origin writes, cover upload, public media and logout", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "fieldnotes-http-"));
   const child = spawn(process.execPath, ["server/start.js"], {
-    env: { ...process.env, FIELDNOTES_DATA: dir, PORT: "0" },
+    env: { ...process.env, FIELDNOTES_DATA: dir, PORT: "0", FIELDNOTES_HOST: "127.0.0.1", FIELDNOTES_PUBLIC_ORIGIN: "http://103.85.227.193:5186" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   t.after(async () => {
@@ -212,6 +213,18 @@ test("admin login, same-origin writes, cover upload, public media and logout", a
   });
   const [chunk] = await once(child.stdout, "data");
   const origin = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const rawStatus = (path, host, from) => new Promise((resolve, reject) => {
+    const req = request(origin + path, { method: from ? 'POST' : 'GET', headers: { Host: host, ...(from ? { Origin: from, 'Content-Type': 'application/json' } : {}) } }, res => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.end(from ? '{}' : undefined);
+  });
+  assert.equal(await rawStatus('/api/session', '103.85.227.193:5186'), 200);
+  assert.equal(await rawStatus('/api/session', 'unapproved.invalid:5186'), 403);
+  assert.equal(await rawStatus('/api/setup', '103.85.227.193:5186', 'http://unapproved.invalid'), 403);
+  assert.equal(await rawStatus('/api/setup', '103.85.227.193:5186', 'http://103.85.227.193:5186'), 400);
   let cookie = "";
   const post = (route, data, from = origin) =>
     fetch(origin + "/api/" + route, {
