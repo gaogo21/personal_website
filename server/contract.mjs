@@ -39,10 +39,10 @@ export function safeHref(input, origin = globalThis.location?.origin || 'https:/
     }
     if (input.startsWith('#')) return input.length > 1 ? input.normalize('NFC') : null;
     const relative = input.startsWith('/') && !input.startsWith('//');
-    if (!relative && !/^https:\/\//i.test(input)) return null;
+    if (!relative && !/^https?:\/\//i.test(input)) return null;
     if (relative && decoded.startsWith('//')) return null;
     const url = new URL(input, origin);
-    if (url.username || url.password || (!relative && url.protocol !== 'https:')) return null;
+    if (url.username || url.password || (!relative && !['http:', 'https:'].includes(url.protocol))) return null;
     const decodedUrl = new URL(decoded, origin);
     if (/^\/(?:admin|api\/admin)(?:\/|$)/i.test(decodedUrl.pathname)) return null;
     return relative ? `${decodedUrl.pathname}${decodedUrl.search}${decodedUrl.hash}` : url.href;
@@ -89,7 +89,7 @@ export function normalizeDocument(input, { newHeadingIds = false, schemaVersion 
       }
       if (mark.type === 'link') {
         exactKeys(attrs, ['href']); const href = safeHref(attrs.href);
-        if (!href) fail('链接须使用 HTTPS、本站公开路径或本页锚点。');
+        if (!href) fail('链接须使用 HTTP、HTTPS、本站公开路径或本页锚点。');
         return { type: 'link', attrs: { href } };
       }
       fail('正文含有不支持的文字格式。');

@@ -70,6 +70,7 @@
 .editor-tool-popup:has(> label) {
   --menu-width: 236px;
 }
+.editor-tool-popup.editor-link-popup { --menu-width: 340px; }
 .editor-tool-popup > label,
 .editor-palette-heading {
   display: block;

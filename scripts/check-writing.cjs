@@ -383,6 +383,116 @@ async function checkArticlePreviewAndLinks(context, origin) {
   }
 }
 
+async function checkLinkEditing(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 850 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const address = 'http://10.100.3.64:81/browse/FMS-33261';
+  const popup = page.getByRole('dialog', { name: '链接', exact: true });
+  const body = page.locator('.tiptap');
+  const open = () => page.getByRole('button', { name: '链接', exact: true }).click();
+  async function select(selector, start, end = start) {
+    await page.locator(selector).evaluate((el, { start, end }) => {
+      const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+      const range = document.createRange();
+      range.setStart(text, start); range.setEnd(text, end);
+      el.closest('[contenteditable=true]').focus();
+      getSelection().removeAllRanges(); getSelection().addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    }, { start, end });
+    await page.waitForFunction(() => window.testLinkEditor.captureSelection().anchor !== undefined);
+  }
+  try {
+    await page.route('**/link-editor-fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><link rel="stylesheet" href="/admin/editor/editor.css"><link rel="stylesheet" href="/admin/editor/menus.css"></head><body><div id="edit"></div></body></html>' }));
+    await page.goto(origin + '/link-editor-fixture');
+    await page.evaluate(async () => {
+      const { createBodyEditor } = await import('/admin/editor/editor.bundle.js');
+      window.testLinkEditor = createBodyEditor(document.querySelector('#edit'), { toolbarStyle: 'icons', content: {
+        type: 'doc', content: [{ type: 'paragraph', content: [
+          { type: 'text', text: '前缀 ' }, { type: 'text', text: '选中文字', marks: [{ type: 'bold' }] }, { type: 'text', text: ' 后缀' },
+        ] }],
+      } });
+    });
+    await select('.tiptap strong', 0, 4);
+    await open();
+    assert.equal(await popup.getByLabel('显示名称', { exact: true }).inputValue(), '选中文字');
+    await popup.getByLabel('链接地址', { exact: true }).fill(address);
+    await popup.getByRole('button', { name: '应用链接', exact: true }).click();
+    assert.equal(await body.locator('a').getAttribute('href'), address);
+    assert.equal(await body.innerText(), '前缀 选中文字 后缀');
+    assert.ok(Number(await body.locator('a').evaluate(el => getComputedStyle(el).fontWeight)) >= 600);
+    // A caret inside an existing link edits the whole link, not a duplicate.
+    await select('.tiptap a', 1);
+    await open();
+    assert.equal(await popup.getByLabel('链接地址', { exact: true }).inputValue(), address);
+    assert.equal(await popup.getByLabel('显示名称', { exact: true }).inputValue(), '选中文字');
+    await popup.getByLabel('显示名称', { exact: true }).fill('工单 FMS-33261');
+    await popup.getByLabel('链接地址', { exact: true }).fill('https://example.com/ticket');
+    await popup.getByLabel('显示名称', { exact: true }).press('Enter');
+    assert.equal(await body.locator('a').count(), 1);
+    assert.equal(await body.innerText(), '前缀 工单 FMS-33261 后缀');
+    assert.equal(await body.locator('a').getAttribute('href'), 'https://example.com/ticket');
+    await page.getByRole('button', { name: '撤销', exact: true }).click();
+    assert.equal(await body.locator('a').innerText(), '选中文字');
+    assert.equal(await body.locator('a').getAttribute('href'), address);
+    await page.getByRole('button', { name: '重做', exact: true }).click();
+    await select('.tiptap a', 1);
+    await open();
+    await popup.getByRole('button', { name: '移除链接', exact: true }).click();
+    assert.equal(await body.locator('a').count(), 0);
+    assert.equal(await body.innerText(), '前缀 工单 FMS-33261 后缀');
+    await page.evaluate(() => window.testLinkEditor.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [] }] }));
+    await body.click();
+    await open();
+    await popup.getByLabel('链接地址', { exact: true }).fill(address);
+    await popup.getByLabel('显示名称', { exact: true }).fill('访问工单');
+    await popup.getByRole('button', { name: '应用链接', exact: true }).click();
+    assert.equal(await body.locator('a').innerText(), '访问工单');
+    await page.keyboard.type(' 后续正文');
+    assert.equal(await body.locator('a').innerText(), '访问工单');
+    assert.equal((await body.innerText()).replace(/\u00a0/g, ' '), '访问工单 后续正文');
+    await select('.tiptap a', 1);
+    await open();
+    await popup.getByLabel('链接地址', { exact: true }).fill('javascript:alert(1)');
+    await popup.getByLabel('显示名称', { exact: true }).fill('无效链接');
+    await popup.getByRole('button', { name: '应用链接', exact: true }).click();
+    assert.equal(await body.locator('a').getAttribute('href'), address);
+    assert.equal(await body.locator('a').innerText(), '访问工单');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await select('.tiptap a', 1);
+    await open();
+    const rect = await popup.boundingBox();
+    assert.ok(rect.x >= 0 && rect.x + rect.width <= 390);
+    await popup.getByLabel('显示名称', { exact: true }).fill('取消的改动');
+    await page.keyboard.press('Escape');
+    assert.equal(await body.locator('a').innerText(), '访问工单');
+    await open();
+    await popup.getByLabel('显示名称', { exact: true }).fill('');
+    await popup.getByRole('button', { name: '应用链接', exact: true }).click();
+    assert.equal(await body.locator('a').innerText(), address);
+    await page.setViewportSize({ width: 1100, height: 850 });
+    await page.evaluate(async address => {
+      window.testLinkEditor.destroy();
+      const { createBodyEditor } = await import('/admin/editor/editor.bundle.js');
+      window.testLinkEditor = createBodyEditor(document.querySelector('#edit'), { toolbarStyle: 'classic', content: {
+        type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '原链接', marks: [{ type: 'link', attrs: { href: address } }] }] }],
+      } });
+    }, address);
+    await page.locator('.editor-more summary').click();
+    await select('.tiptap a', 1);
+    assert.equal(await page.getByLabel('链接地址', { exact: true }).inputValue(), address);
+    assert.equal(await page.getByLabel('显示名称', { exact: true }).inputValue(), '原链接');
+    await page.getByLabel('显示名称', { exact: true }).fill('经典工具栏链接');
+    await page.getByRole('button', { name: '应用链接', exact: true }).click();
+    assert.equal(await body.locator('a').innerText(), '经典工具栏链接');
+    assert.equal(await body.locator('a').getAttribute('href'), address);
+    await page.evaluate(() => window.testLinkEditor.destroy());
+    assert.deepEqual(errors, []);
+    console.log('HTTP/HTTPS link address and display-name editing, caret range, formatting, undo/redo, removal, insertion, Enter/Escape and mobile layout passed.');
+  } finally { await page.close(); }
+}
+
 async function checkReadingCode(browser, origin) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 850 } });
   const errors = [];
@@ -452,6 +562,7 @@ async function checkReadingCode(browser, origin) {
       ),
       origin = url.origin;
     browser = await chromium.launch({ channel: "chrome" });
+    await checkLinkEditing(browser, origin);
     await checkReadingCode(browser, origin);
     await checkTrainingOrbit(browser, origin);
     await checkBookProportions(browser, origin);

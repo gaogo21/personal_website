@@ -1,5 +1,6 @@
 import { createSelectMenu } from "../select-menu.js";
 import { randomUUID as browserUUID } from '../uuid.js';
+import { linkDetails, applyEditorLink } from './link-editing.js';
 
 /*!
 @floating-ui/core@1.8.0
@@ -11884,9 +11885,9 @@ function mp(e, t = globalThis.location?.origin || "https://editor.invalid") {
 		}
 		if (e.startsWith("#")) return e.length > 1 ? e.normalize("NFC") : null;
 		let r = e.startsWith("/") && !e.startsWith("//");
-		if (!r && !/^https:\/\//i.test(e) || r && n.startsWith("//")) return null;
+		if (!r && !/^https?:\/\//i.test(e) || r && n.startsWith("//")) return null;
 		let i = new URL(e, t);
-		if (i.username || i.password || !r && i.protocol !== "https:") return null;
+		if (i.username || i.password || !r && !["http:", "https:"].includes(i.protocol)) return null;
 		let a = new URL(n, t);
 		return /^\/(?:admin|api\/admin)(?:\/|$)/i.test(a.pathname) ? null : r ? `${a.pathname}${a.search}${a.hash}` : i.href;
 	} catch {
@@ -11933,7 +11934,7 @@ function gp(e, { newHeadingIds: t = !1, schemaVersion: n = 2 } = {}) {
 			if (e.type === "link") {
 				up(n, ["href"]);
 				let e = mp(n.href);
-				return e || Y("链接须使用 HTTPS、本站公开路径或本页锚点。"), {
+				return e || Y("链接须使用 HTTP、HTTPS、本站公开路径或本页锚点。"), {
 					type: "link",
 					attrs: { href: e }
 				};
@@ -24178,13 +24179,22 @@ function Fw(e, t, { invoke: n, onInsertMedia: r }) {
 	_.setAttribute("aria-pressed", "false");
 	let v = document.createElement("span");
 	v.className = "editor-code-label", v.textContent = "代码块", _.insertBefore(v, _.querySelector(".editor-arrow")), p("链接", "link", (e) => {
-		let n = h(e, "链接地址", "url", t.getAttributes("link").href || "");
-		n.placeholder = "https://、/公开路径或 #锚点", m(e, "应用链接", () => {
-			let e = mp(n.value);
-			if (!e) throw Error("链接须使用 HTTPS、本站公开路径或本页锚点。");
-			c().extendMarkRange("link").setMark("link", { href: e }).run();
-		}), m(e, "移除链接", () => c().extendMarkRange("link").unsetMark("link").run());
-	}), r && d("插入媒体", "paperclip", () => {
+    e.classList.add('editor-link-popup');
+    const details = linkDetails(t);
+		let n = h(e, "链接地址", "text", details.href);
+    n.inputMode = 'url'; n.autocomplete = 'off'; n.maxLength = J.LinkScalars;
+    n.placeholder = 'http:// 或 https://，也支持 /路径、#锚点';
+    const name = h(e, '显示名称', 'text', details.text);
+    name.maxLength = 2048; name.placeholder = '文章中显示的文字（留空使用链接地址）';
+    const apply = m(e, '应用链接', () => applyEditorLink(t, c, n.value, name.value, mp));
+    const remove = m(e, '移除链接', () => c().extendMarkRange('link').unsetMark('link').run());
+    remove.disabled = !details.existing;
+    e.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing && event.target.tagName === 'INPUT') {
+        event.preventDefault(); apply.click();
+      }
+    });
+	}, () => !t.isActive('codeBlock') && !t.isActive('code'), { focusSelector: 'input' }), r && d("插入媒体", "paperclip", () => {
 		s.close(), r();
 	}), d("插入表格", "table", () => {
 		s.close(), t.chain().focus().insertTable({
@@ -24281,6 +24291,7 @@ function zw(e, { content: t = Lw(), onUpdate: n = () => {}, onError: r = () => {
 	let y = document.createElement("p");
 	y.className = "body-editor-feedback", y.setAttribute("role", "status"), y.setAttribute("aria-live", "polite"), e.replaceChildren(_, v, y), o && o.replaceChildren(_);
 	let b = [], x = [], S, C, w, T;
+  let syncClassicLinkFields = () => {};
 	function E(e) {
 		y.textContent = e, r(e);
 	}
@@ -24356,11 +24367,15 @@ function zw(e, { content: t = Lw(), onUpdate: n = () => {}, onError: r = () => {
 			t() && nS.includes(e) && rx(p.chain().focus(), (t) => t.setCodeBlock({ language: e }));
 		}, t), g.options[0].disabled = !0, g.options[0].hidden = !0;
 		let r = j("链接地址");
-		r.inputMode = "url", r.placeholder = "https://、/公开路径或 #锚点", r.autocomplete = "off", k("应用链接", () => {
-			let e = mp(r.value);
-			if (!e) throw Error("链接须使用 HTTPS、本站公开路径或本页锚点。");
-			p.chain().focus().extendMarkRange("link").setMark("link", { href: e }).run();
+    const linkName = j('显示名称');
+		r.inputMode = "url", r.placeholder = "http:// 或 https://、/路径、#锚点", r.autocomplete = "off", k("应用链接", () => {
+      applyEditorLink(p, () => p.chain().focus(), r.value, linkName.value, mp);
 		}), k("移除链接", () => p.chain().focus().extendMarkRange("link").unsetMark("link").run());
+    syncClassicLinkFields = () => {
+      if (_.contains(document.activeElement)) return;
+      const details = linkDetails(p);
+      r.value = details.href; linkName.value = details.text;
+    };
 		let i = j("表格行数", {
 			type: "number",
 			value: "2",
@@ -24410,6 +24425,7 @@ function zw(e, { content: t = Lw(), onUpdate: n = () => {}, onError: r = () => {
 	function M(t = !1) {
 		if (p && !d && (t || S !== p.state || C !== p.isEditable)) {
 			S = p.state, C = p.isEditable;
+      syncClassicLinkFields();
 			for (let [e, t] of b) e.disabled = !p.isEditable || !t();
 			for (let [e, t] of x) e.setAttribute("aria-pressed", String(t()));
 			if (m?.update(), g) {
